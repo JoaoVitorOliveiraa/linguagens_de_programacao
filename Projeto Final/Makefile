@@ -102,9 +102,12 @@ deps:
 	$(PYTHON) -m venv .venv
 	$(VENV_PY) -m pip install -r requirements.txt
 
-# Gera os .pkl de novo com o scikit-learn instalado. MPLBACKEND=Agg
-# evita que os graficos da analise exploratoria travem o terminal.
+# Gera os .pkl de novo com o scikit-learn instalado. Os graficos da
+# analise exploratoria abrem em janelas (feche cada uma para continuar).
+# Para treinar sem abrir janelas: make modelo GRAFICOS=0
+ifeq ($(GRAFICOS), 0)
 modelo: export MPLBACKEND = Agg
+endif
 modelo:
 	$(if $(wildcard $(VENV_PY)*),$(VENV_PY),$(PYTHON)) treinamento_modelo.py
 

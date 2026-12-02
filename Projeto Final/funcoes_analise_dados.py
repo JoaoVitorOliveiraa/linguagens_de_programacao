@@ -13,7 +13,19 @@ from sklearn.model_selection import GridSearchCV, KFold, cross_val_score
 # =====================================================================
 # Declaração das funções.
 # =====================================================================
-               
+
+def mostrar_grafico():
+    """
+    Exibe a figura atual. Quando o Matplotlib está sem janela (backend
+    'agg', usado pelo 'make modelo' para não travar o terminal), apenas
+    fecha a figura, evitando o aviso "cannot show the figure".
+    """
+    if plt.get_backend().lower() == 'agg':
+        plt.close()
+    else:
+        plt.show()
+
+
 def show_correlations(data, target, columns=False):
     """
     Exibe coeficientes de Pearson e Kendall Tau com p-values
@@ -76,7 +88,7 @@ def show_correlation_matrix(data, method='spearman'):
     
     # Mostrando o gráfico.
     plt.tight_layout()
-    plt.show()
+    mostrar_grafico()
     
     
 def exibir_histogramas(df, bins=30, n_colunas_grade=3, colunas=None):
@@ -103,7 +115,7 @@ def exibir_histogramas(df, bins=30, n_colunas_grade=3, colunas=None):
         ax.set_ylabel("Frequência")
 
     plt.tight_layout()
-    plt.show()
+    mostrar_grafico()
 
 
 def aplicar_pca(X_train, X_test, n_componentes=0.95):
@@ -130,7 +142,7 @@ def aplicar_pca(X_train, X_test, n_componentes=0.95):
     plt.xlabel('Componentes do PCA')
     plt.title('Variância explicada por componente')
     plt.grid(True)
-    plt.show()
+    mostrar_grafico()
 
     # 3. Gráfico da variância acumulada
     plt.figure(figsize=(10, 5))
@@ -142,7 +154,7 @@ def aplicar_pca(X_train, X_test, n_componentes=0.95):
     plt.grid(True)
     plt.axhline(y=0.95, color='r', linestyle='--', label='95% de variância') # Linha de referência
     plt.legend()
-    plt.show()
+    mostrar_grafico()
 
     return X_train_pca, X_test_pca, pca
 

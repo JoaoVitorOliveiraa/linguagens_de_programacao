@@ -88,7 +88,9 @@ Os arquivos .pkl (modelo e transformadores) não vêm no
 repositório: "make modelo" roda o treinamento_modelo.py com o
 dataset personal_finance_tracker_dataset.csv e salva os 6
 .pkl nesta pasta em poucos segundos. Durante o treinamento
-abre uma janela com histogramas; feche-a para continuar.
+abrem janelas com os gráficos (histogramas e variância do
+PCA); feche cada uma para continuar. Para treinar sem abrir
+janelas: make modelo GRAFICOS=0
 Rode "make modelo" de novo sempre que trocar a versão do
 scikit-learn.
 

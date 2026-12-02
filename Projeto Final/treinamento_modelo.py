@@ -2,6 +2,20 @@
 # Importação das bibliotecas.
 # =====================================================================
 
+import os
+import warnings
+
+# O numpy 1.24 com o OpenBLAS do MSYS2 emite "invalid value encountered
+# in matmul" em multiplicações grandes mesmo quando o resultado é finito
+# (aviso falso, que aparece até com dados aleatórios). Ele é ignorado aqui
+# e, pela variável de ambiente, também nos processos paralelos do
+# GridSearchCV (n_jobs=-1).
+_FILTRO_MATMUL = "ignore:invalid value encountered in matmul:RuntimeWarning"
+warnings.filterwarnings("ignore", message="invalid value encountered in matmul",
+                        category=RuntimeWarning)
+os.environ["PYTHONWARNINGS"] = ",".join(
+    f for f in (os.environ.get("PYTHONWARNINGS"), _FILTRO_MATMUL) if f)
+
 import joblib
 import pandas as pd
 from sklearn.svm import SVR
@@ -167,7 +181,10 @@ configuracoes = {
         "modelo": make_pipeline(PolynomialFeatures(), Ridge()),
         "grade": {
             "polynomialfeatures__degree": [3],
-            "ridge__alpha": [13000000000000000.0],
+            # alpha=7e5 teve o menor RMSE de validação cruzada (R$ 798.45).
+            # Valores muito maiores (ex.: 1.3e16) zeram todos os
+            # coeficientes e o modelo vira só a média do treino.
+            "ridge__alpha": [700000.0],
         },
     },
     "Random Forest": {
