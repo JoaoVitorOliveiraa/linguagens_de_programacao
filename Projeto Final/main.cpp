@@ -368,6 +368,7 @@ int main(int argc, char *argv[]) {
 
             if (gerenciador.excluiPerfil(id)) {
                 cout << VERDE << "\n  [OK] Perfil " << id << " excluido com sucesso!" << RESET << endl;
+                cout << CINZA_TEXTO << "  Os IDs dos perfis seguintes foram reorganizados (sem buracos)." << RESET << endl;
             } else {
                 cout << VERMELHO << "\n  [!] Perfil " << id << " nao encontrado." << RESET << endl;
             }
