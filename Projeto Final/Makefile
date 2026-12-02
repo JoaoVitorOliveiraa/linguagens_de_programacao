@@ -3,7 +3,8 @@
 # Descricao: Compila o Sistema de Analise Financeira, linkando
 #            as bibliotecas do Python e do SQLite.
 # Uso: make          -> compila tudo (Linux / Mac)
-#      mingw32-make  -> compila tudo (Windows, no terminal MSYS2 UCRT64)
+#      mingw32-make  -> compila tudo (Windows: PowerShell, cmd ou
+#                       terminal MSYS2 UCRT64)
 #      make run      -> compila e executa o programa
 #      make deps     -> cria o .venv e instala os pacotes (Linux)
 #      make modelo   -> gera os .pkl de novo (treinamento_modelo.py)
@@ -17,24 +18,45 @@ CXXFLAGS = -Wall -std=c++11
 # Python usado para compilar e para os alvos deps/modelo.
 PYTHON = python3
 
-# Cabecalhos e biblioteca do Python, descobertos pelo python3-config
-# (a opcao --embed inclui o -lpython3.x). Nao ha versao fixa.
-PY_INC = $(shell python3-config --includes 2>/dev/null || pkg-config --cflags python3-embed)
-PY_LIB = $(shell python3-config --ldflags --embed 2>/dev/null || pkg-config --libs python3-embed)
-
 # Detecta o sistema operacional.
 ifeq ($(OS), Windows_NT)
-    # Compilado no terminal do MSYS2, que tem rm.
-    RM = rm -f
     EXE = programa.exe
     VENV_PY = .venv/Scripts/python
-    # Pasta de instalacao do Python, usada pelo MotorPython no Windows.
-    PY_HOME = $(shell $(PYTHON) -c "import sys; print(sys.prefix.replace(chr(92), '/'))")
-    PY_INC += -DPYTHON_HOME=\"$(PY_HOME)\"
+
+    # Pasta de instalacao do Python (MSYS2), usada pelo MotorPython.
+    PY_HOME := $(shell $(PYTHON) -c "import sys; print(sys.prefix.replace(chr(92), '/'))")
+
+    # O python3-config do MSYS2 e um script de shell e nao roda no
+    # PowerShell/cmd (era ele que gerava "O sistema nao pode encontrar
+    # o caminho especificado"). O pkg-config funciona nos dois.
+    PY_INC := $(shell pkg-config --cflags python3-embed) -DPYTHON_HOME=\"$(PY_HOME)\"
+    PY_LIB := $(shell pkg-config --libs python3-embed)
+
+    # libstdc++ e libgcc embutidos no executavel: assim ele nao usa as
+    # DLLs de mesmo nome de outros programas que estejam no PATH.
+    LDFLAGS = -static-libstdc++ -static-libgcc
+
+    # A pasta bin do MSYS2 vai primeiro no PATH dos comandos do make
+    # (python do alvo modelo e o programa do alvo run).
+    export PATH := $(subst /,\,$(PY_HOME))\bin;$(PATH)
+
+    # No terminal MSYS2 (MSYSTEM definido) os comandos rodam no sh;
+    # no PowerShell/cmd rodam no cmd.exe, que nao tem rm nem "./".
+    ifdef MSYSTEM
+        RM = rm -f
+        RUN = ./$(EXE)
+    else
+        RM = del /Q /F
+        RUN = $(EXE)
+    endif
 else
-    RM = rm -f
     EXE = programa
     VENV_PY = .venv/bin/python
+    PY_INC := $(shell python3-config --includes 2>/dev/null || pkg-config --cflags python3-embed)
+    PY_LIB := $(shell python3-config --ldflags --embed 2>/dev/null || pkg-config --libs python3-embed)
+    LDFLAGS =
+    RM = rm -f
+    RUN = ./$(EXE)
 endif
 
 # Bibliotecas do Python e do SQLite.
@@ -48,7 +70,7 @@ all: programa
 
 # O executavel depende de todos os arquivos objeto.
 programa: $(OBJ)
-	$(CXX) $(CXXFLAGS) -o $(EXE) $(OBJ) $(LIBS)
+	$(CXX) $(CXXFLAGS) -o $(EXE) $(OBJ) $(LDFLAGS) $(LIBS)
 
 # Compila main.cpp.
 main.o: main.cpp motor_python.h python_exception.h gerenciador_financeiro.h perfil_financeiro.h
@@ -72,7 +94,7 @@ python_exception.o: python_exception.cpp python_exception.h
 
 # Executa o programa.
 run: programa
-	./$(EXE)
+	$(RUN)
 
 # Cria o ambiente virtual .venv e instala os pacotes do requirements.txt.
 # O programa usa o .venv automaticamente se ele existir nesta pasta.
@@ -80,13 +102,15 @@ deps:
 	$(PYTHON) -m venv .venv
 	$(VENV_PY) -m pip install -r requirements.txt
 
-# Gera os .pkl de novo com o scikit-learn instalado.
+# Gera os .pkl de novo com o scikit-learn instalado. MPLBACKEND=Agg
+# evita que os graficos da analise exploratoria travem o terminal.
+modelo: export MPLBACKEND = Agg
 modelo:
 	$(if $(wildcard $(VENV_PY)*),$(VENV_PY),$(PYTHON)) treinamento_modelo.py
 
 # Remove os arquivos objeto e o executavel.
 clean:
-	$(RM) *.o $(EXE)
+	-$(RM) *.o $(EXE)
 
 # Declara alvos que nao sao arquivos.
 .PHONY: all programa run deps modelo clean

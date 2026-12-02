@@ -80,6 +80,9 @@ e, para o treinamento, matplotlib, seaborn e scipy).
                   mingw-w64-ucrt-x86_64-python-scipy
         mingw32-make modelo   (gera os .pkl)
         mingw32-make
+    Depois de instalar, os mesmos comandos tambem funcionam no PowerShell
+    (dentro da pasta "Projeto Final"), desde que C:\msys64\ucrt64\bin
+    esteja no PATH.
 
 Os arquivos .pkl (modelo e transformadores) não vêm no
 repositório: "make modelo" roda o treinamento_modelo.py com o
@@ -180,19 +183,19 @@ OBSERVAÇÕES E JUSTIFICATIVAS
 ESTRUTURA DOS ARQUIVOS
 ------------------------------------------------------------
 
-    main.cpp                     - Menu interativo e funções de leitura/validação.
-    perfil_financeiro.h / .cpp   - Classe PerfilFinanceiro.
-    gerenciador_financeiro.h / .cpp - Classe GerenciadorFinanceiro (SQLite).
-    motor_python.h / .cpp        - Classe MotorPython (Python C API).
-    python_exception.h / .cpp    - Classe PythonException.
-    motor_preditivo.py           - Função prever(dados_str): RL + ML.
-    treinamento_modelo.py        - Treinamento e otimização dos modelos.
-    funcoes_analise_dados.py     - Funções auxiliares do treinamento.
-    requirements.txt             - Pacotes Python (pip).
-    *.pkl                        - Modelo e transformadores treinados.
-    personal_finance_tracker_dataset.csv - Dataset de treino.
-    schema.sql                   - Estrutura da tabela perfis.
-    Makefile                     - Compilação (Windows e Linux).
-    README                       - Este arquivo.
+    main.cpp                                - Menu interativo e funções de leitura/validação.
+    perfil_financeiro.h / .cpp              - Classe PerfilFinanceiro.
+    gerenciador_financeiro.h / .cpp         - Classe GerenciadorFinanceiro (SQLite).
+    motor_python.h / .cpp                   - Classe MotorPython (Python C API).
+    python_exception.h / .cpp               - Classe PythonException.
+    motor_preditivo.py                      - Função prever(dados_str): RL + ML.
+    treinamento_modelo.py                   - Treinamento e otimização dos modelos.
+    funcoes_analise_dados.py                - Funções auxiliares do treinamento.
+    requirements.txt                        - Pacotes Python (pip).
+    *.pkl                                   - Modelo e transformadores treinados.
+    personal_finance_tracker_dataset.csv    - Dataset de treino.
+    schema.sql                              - Estrutura da tabela perfis.
+    Makefile                                - Compilação (Windows e Linux).
+    README                                  - Arquivo de descrição do projeto.
 
 ======================================================================================
