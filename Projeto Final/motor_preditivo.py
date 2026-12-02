@@ -45,6 +45,12 @@ try:
     SCALER = joblib.load(_caminho('scaler.pkl'))
     PCA = joblib.load(_caminho('pca.pkl'))
     ERRO_CARREGAMENTO = None
+except FileNotFoundError as e:
+    MODELO = None
+    ERRO_CARREGAMENTO = (
+        f"arquivo nao encontrado: {os.path.basename(str(e.filename))}. "
+        "Copie os .pkl reais para esta pasta ou rode 'python gerar_modelo_ficticio.py' para testes."
+    )
 except Exception as e:
     MODELO = None
     try:

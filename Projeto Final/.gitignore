@@ -1,7 +1,6 @@
 # Artefatos de compilacao e execucao
 *.o
-analise_financeira
-analise_financeira.exe
-build/
+programa
+programa.exe
 financas.db
 __pycache__/

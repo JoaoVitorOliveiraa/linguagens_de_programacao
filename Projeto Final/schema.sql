@@ -4,43 +4,44 @@
 --            Financeira Empresarial (SQLite).
 --
 -- A mesma instrucao e executada automaticamente pelo construtor
--- de GerenciadorFinanceiro ao abrir "financas.db". Este arquivo
--- serve como documentacao e para criar o banco manualmente:
+-- da classe GerenciadorFinanceiro ao abrir "financas.db". Este
+-- arquivo documenta a tabela e permite criar o banco manualmente:
 --     sqlite3 financas.db < schema.sql
 --
--- Modo simplificado (tipo = 'S'): preenche mes_ano, renda,
--- gastoTotal, score, categoriaPrincipal e nivelEstresse; as demais
--- colunas recebem os valores padrao e sao estimadas pelo Python.
--- Modo detalhado (tipo = 'D'): preenche todas as colunas.
+-- Modo simplificado (tipo = 'S'): o analista informa mes_ano,
+-- renda, gasto_total, score, categoria e nivel_estresse. As
+-- demais colunas ficam com valores padrao e as features que
+-- faltam sao estimadas pelo Python (motor_preditivo.py).
+-- Modo detalhado (tipo = 'D'): todas as colunas sao informadas.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS perfis (
-    id                     INTEGER PRIMARY KEY AUTOINCREMENT,
-    mes_ano                TEXT,      -- MM/AAAA (ordena o historico da regressao)
-    tipo                   TEXT,      -- 'S' = simplificado, 'D' = detalhado
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    mes_ano              TEXT NOT NULL,   -- MM/AAAA (ordena o historico da regressao)
+    tipo                 TEXT NOT NULL,   -- 'S' = simplificado | 'D' = detalhado
 
     -- Bloco 1: Perfil do Cliente
-    renda                  REAL,      -- monthly_income
-    score                  REAL,      -- credit_score (0 a 1000)
-    income_type            TEXT,      -- Salary / Freelance / Mixed
-    nivelEstresse          TEXT,      -- financial_stress_level: Low / Medium / High
-    categoriaPrincipal     TEXT,      -- category (ex.: Rent, Groceries, ...)
+    renda                REAL,            -- Renda mensal (R$)
+    score                REAL,            -- Score de credito (0 a 1000)
+    tipo_renda           TEXT,            -- Salary | Freelance | Mixed
+    nivel_estresse       TEXT,            -- Low | Medium | High
+    categoria            TEXT,            -- Categoria principal de gasto (ex.: Rent)
 
     -- Bloco 2: Dividas e Custos Fixos
-    gastoTotal             REAL,      -- gasto total do mes (historico para a RL)
-    debt_to_income_ratio   REAL,      -- taxa de endividamento (0 a 1)
-    loan_payment           REAL,
-    rent_or_mortgage       REAL,
+    gasto_total          REAL,            -- Gasto total do mes (historico da RL)
+    taxa_endividamento   REAL,            -- Divida / renda (0 a 1)
+    pagamento_emprestimo REAL,            -- Parcela mensal de emprestimos (R$)
+    aluguel              REAL,            -- Aluguel ou financiamento (R$)
 
     -- Bloco 3: Comportamento Financeiro
-    investment_amount      REAL,
-    emergency_fund         REAL,
-    subscription_services  INTEGER,
-    transaction_count      INTEGER,
-    savings_rate           REAL,      -- taxa de poupanca (0 a 1)
-    budget_goal            REAL,
-    financial_scenario     TEXT,      -- normal / inflation / recession
-    cash_flow_status       TEXT,      -- Positive / Negative / Neutral
-    financial_advice_score REAL,      -- 0 a 100
-    fraud_flag             INTEGER    -- 0 ou 1
+    valor_investido      REAL,            -- Valor investido no mes (R$)
+    fundo_emergencia     REAL,            -- Reserva de emergencia (R$)
+    qtd_assinaturas      INTEGER,         -- Assinaturas ativas
+    qtd_transacoes       INTEGER,         -- Transacoes no mes
+    taxa_poupanca        REAL,            -- Fracao da renda poupada (0 a 1)
+    meta_orcamento       REAL,            -- Meta de orcamento mensal (R$)
+    cenario_economico    TEXT,            -- normal | inflation | recession
+    fluxo_caixa          TEXT,            -- Positive | Negative | Neutral
+    nota_aconselhamento  REAL,            -- 0 a 100
+    flag_fraude          INTEGER          -- 0 = nao | 1 = sim
 );

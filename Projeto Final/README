@@ -1,0 +1,205 @@
+======================================================================================
+SISTEMA DE ANÁLISE FINANCEIRA EMPRESARIAL - Projeto Final de Linguagens de Programação
+======================================================================================
+
+Nomes:     João Vitor dos Santos Oliveira (DRE: 122136802)
+           Jimmy Ricardo Mo Ng            (DRE: 121148898)
+Professor: Miguel Campista
+Periodo:   2026.2
+
+------------------------------------------------------------
+INTRODUÇÃO
+------------------------------------------------------------
+
+Este trabalho implementa um sistema de análise financeira
+operado por um analista, que cadastra perfis financeiros de
+clientes e gera previsões de gasto para o mês seguinte,
+comparando um modelo estatístico tradicional (Regressão
+Linear Simples) com um modelo de Machine Learning otimizado.
+
+O sistema integra três componentes:
+
+    - C++ (gerenciador): menu interativo, validação das
+      entradas, CRUD no banco SQLite e apresentação dos
+      resultados.
+
+    - SQLite (persistência): tabela "perfis" no arquivo
+      financas.db, criada automaticamente na primeira
+      execução (estrutura documentada em schema.sql).
+
+    - Python (análise de dados e ML): motor_preditivo.py,
+      que estima as features faltantes, calcula a Regressão
+      Linear Simples e executa o modelo .pkl treinado.
+
+A comunicação C++ <-> Python é feita de forma nativa pela
+Python C API (<Python.h>), em memória, sem arquivos
+intermediários e sem chamadas ao sistema (system/popen).
+
+As classes em C++ são:
+
+    - PerfilFinanceiro: dados de um cliente em um mês de
+      referência (atributos privados com get/set validados)
+      e montagem da string enviada ao Python.
+
+    - GerenciadorFinanceiro: conexão com o SQLite (aberta no
+      construtor e fechada no destrutor) e operações de
+      inserção, listagem, busca e exclusão com prepared
+      statements.
+
+    - MotorPython: inicializa o interpretador no construtor,
+      importa motor_preditivo.py, chama prever(dados_str) e
+      finaliza o interpretador no destrutor.
+
+    - PythonException: exceção derivada de exception, lançada
+      pelo MotorPython em qualquer falha da Python C API e
+      tratada com try/catch no menu.
+
+------------------------------------------------------------
+DEPENDÊNCIAS
+------------------------------------------------------------
+
+    - g++ com suporte a C++11.
+    - SQLite3 (biblioteca e cabeçalhos).
+    - Python 3 com cabeçalhos de desenvolvimento.
+    - Pacotes Python: numpy, pandas, joblib e scikit-learn 1.2.2.
+
+    Windows (MSYS2 UCRT64):
+        pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sqlite3 mingw-w64-ucrt-x86_64-python
+        pip install numpy pandas joblib scikit-learn==1.2.2
+
+    Linux (Debian/Ubuntu):
+        sudo apt install g++ make libsqlite3-dev python3-dev
+        pip install numpy pandas joblib scikit-learn==1.2.2
+
+Os arquivos .pkl foram salvos com o scikit-learn 1.2.2. O
+Random Forest não é carregado por versões a partir da 1.3;
+nesse caso, rode treinamento_modelo.py novamente.
+
+------------------------------------------------------------
+COMPILAÇÃO
+------------------------------------------------------------
+
+O comando de compilação varia conforme o sistema operacional:
+
+    Windows (MSYS2):
+        mingw32-make
+
+    Linux / Mac:
+        make
+
+O Makefile detecta o sistema operacional. No Windows ele usa
+o Python 3.10 do MSYS2 (C:/msys64/ucrt64); se a sua versão
+for outra, ajuste PY_INC e PY_LIB no Makefile e os caminhos
+no construtor de MotorPython (motor_python.cpp). No Linux os
+caminhos são obtidos pelo pkg-config (python3-embed).
+
+------------------------------------------------------------
+EXECUÇÃO
+------------------------------------------------------------
+
+Execute SEMPRE de dentro desta pasta, pois o programa importa
+motor_preditivo.py e os arquivos .pkl a partir dela:
+
+    Windows:
+        .\programa.exe
+
+    Linux / Mac:
+        ./programa        (ou: make run)
+
+------------------------------------------------------------
+LIMPEZA
+------------------------------------------------------------
+
+    Windows:
+        mingw32-make clean
+
+    Linux / Mac:
+        make clean
+
+Para recomeçar com o banco vazio, apague o arquivo financas.db.
+Se você tinha um financas.db de uma versão anterior do
+programa, apague-o, pois os nomes das colunas mudaram.
+
+------------------------------------------------------------
+MENU
+------------------------------------------------------------
+
+    1 - Cadastrar perfil (simplificado)
+          mês/ano, renda, gasto do mês, score, categoria e
+          nível de estresse. As demais features são estimadas
+          pelo Python a partir da renda (ex.: endividamento
+          padrão de 30%, aluguel de 30% da renda).
+    2 - Cadastrar perfil (detalhado)
+          as 19 entradas do modelo, divididas nos blocos
+          Perfil do Cliente, Dívidas e Custos Fixos e
+          Comportamento Financeiro.
+    3 - Listar perfis cadastrados (tabela)
+    4 - Excluir perfil (pelo ID)
+    5 - Previsão e comparação (Python + ML)
+    6 - Sair
+
+------------------------------------------------------------
+OBSERVAÇÕES E JUSTIFICATIVAS
+------------------------------------------------------------
+
+    - Formato da string C++ -> Python:
+        "<features separadas por vírgula>|<gastos separados por ;>"
+      Exemplo (simplificado): "4500.0,3000.0,700.0,Rent,Low|2800;2950;3000"
+      O modo detalhado envia 19 campos antes do "|". O Python
+      devolve o relatório como string, terminando com uma
+      linha de resumo: "RL: 3200.50 | ML: 3100.20 | Tendencia: Queda".
+
+    - Regressão Linear Simples (y = ax + b):
+      calculada no Python por mínimos quadrados sobre o gasto
+      total de todos os perfis, em ordem cronológica de mês/ano
+      (x = 1..n). A previsão é o ponto x = n + 1. São
+      necessários pelo menos 2 perfis cadastrados.
+
+    - Machine Learning:
+      o perfil passa pelo mesmo pré-processamento do
+      treinamento (OneHotEncoder, OrdinalEncoder,
+      PowerTransformer, StandardScaler e PCA) e o modelo
+      melhor_modelo_otimizado.pkl prevê o gasto do mês.
+
+    - Tratamento de erros na Python C API:
+      módulo não encontrado, função inexistente, exceção
+      durante a execução e retorno que não seja string geram
+      uma PythonException com a mensagem do Python, exibida
+      no menu sem encerrar o programa. Todas as referências
+      (PyObject *) são liberadas com Py_DECREF.
+
+    - Categorias:
+      o menu só oferece os valores que existem no dataset de
+      treino, para que nenhuma categoria seja ignorada pelos
+      encoders.
+
+    - Modelo fictício:
+      sem os .pkl reais, rode "python gerar_modelo_ficticio.py"
+      para criar um RandomForestRegressor treinado com dados
+      aleatórios e os 5 transformadores, apenas para testes.
+      O script não sobrescreve um modelo existente, a não ser
+      com a opção --sobrescrever. Para voltar ao modelo real,
+      rode treinamento_modelo.py (que salva os mesmos 6
+      arquivos) ou copie os .pkl reais para esta pasta.
+
+------------------------------------------------------------
+ESTRUTURA DOS ARQUIVOS
+------------------------------------------------------------
+
+    main.cpp                     - Menu interativo e funções de leitura/validação.
+    perfil_financeiro.h / .cpp   - Classe PerfilFinanceiro.
+    gerenciador_financeiro.h / .cpp - Classe GerenciadorFinanceiro (SQLite).
+    motor_python.h / .cpp        - Classe MotorPython (Python C API).
+    python_exception.h / .cpp    - Classe PythonException.
+    motor_preditivo.py           - Função prever(dados_str): RL + ML.
+    gerar_modelo_ficticio.py     - Gera um modelo fictício para testes.
+    treinamento_modelo.py        - Treinamento e otimização dos modelos.
+    funcoes_analise_dados.py     - Funções auxiliares do treinamento.
+    sitecustomize.py             - Caminho dos pacotes do MSYS2 (Windows).
+    *.pkl                        - Modelo e transformadores treinados.
+    personal_finance_tracker_dataset.csv - Dataset de treino.
+    schema.sql                   - Estrutura da tabela perfis.
+    Makefile                     - Compilação (Windows e Linux).
+    README                       - Este arquivo.
+
+======================================================================================
