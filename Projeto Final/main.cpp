@@ -158,6 +158,24 @@ void vaiParaPastaDoPrograma(const char *caminhoExecutavel) {
 }
 
 // ------------------------------------------------------------
+// Funcao auxiliar formataNumero: escreve um limite por extenso
+// nas mensagens (1000000000 -> "1.000.000.000", 0.3 -> "0.30"),
+// em vez da notacao cientifica do cout (1e+09).
+// ------------------------------------------------------------
+string formataNumero(double valor) {
+    ostringstream saida;
+    if (valor == (long long) valor) {
+        string digitos = to_string((long long) valor);
+        int inicio = (digitos[0] == '-') ? 1 : 0;
+        for (int i = (int) digitos.length() - 3; i > inicio; i -= 3) {
+            digitos.insert(i, ".");
+        }
+        return digitos;
+    }
+    saida << fixed << setprecision(2) << valor;
+    return saida.str();
+}
+// ------------------------------------------------------------
 // Funcao auxiliar limparBuffer: limpa o erro do cin e o
 // que sobrou no buffer.
 // ------------------------------------------------------------
@@ -185,7 +203,7 @@ int lerInteiro(const string &mensagem, int minimo, int maximo) {
             return valor;
         }
         cout << VERMELHO << "  [!] Entrada invalida. Digite um numero inteiro entre "
-             << minimo << " e " << maximo << "." << RESET << endl;
+             << formataNumero(minimo) << " e " << formataNumero(maximo) << "." << RESET << endl;
         limparBuffer();
     }
 }
@@ -203,7 +221,7 @@ double lerDouble(const string &mensagem, double minimo, double maximo) {
             return valor;
         }
         cout << VERMELHO << "  [!] Entrada invalida. Digite um numero entre "
-             << minimo << " e " << maximo << "." << RESET << endl;
+             << formataNumero(minimo) << " e " << formataNumero(maximo) << "." << RESET << endl;
         limparBuffer();
     }
 }
@@ -250,7 +268,8 @@ string escolheOpcao(const string &titulo, const vector <string> &opcoes,
                     const vector <string> &rotulos) {
     cout << "\n" << CINZA_TEXTO << "  " << titulo << RESET << endl;
     for (unsigned i = 0; i < rotulos.size(); i++) {
-        cout << CINZA_TEXTO << "    [" << setw(2) << right << (i + 1) << left << "] "
+        cout << CINZA_TEXTO << "    [" << setw(2) << setfill('0') << right << (i + 1)
+             << setfill(' ') << left << "] "
              << rotulos[i] << RESET << endl;
     }
     int escolha = lerInteiro("Escolha: ", 1, (int) opcoes.size());
