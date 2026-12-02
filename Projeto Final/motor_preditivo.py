@@ -7,30 +7,77 @@
 #            Simples (y = a*x + b) e executa o modelo de
 #            Machine Learning treinado (.pkl), retornando o
 #            comparativo completo ao gerenciador em C++.
+#
+# Formato da string recebida do C++:
+#   "<features separadas por virgula>|<gasto1;gasto2;...;gastoN>"
+#   - Modo simplificado: 5 campos
+#       renda,gasto,score,categoria,estresse
+#   - Modo detalhado: 19 campos
+#       renda,gasto,score,categoria,estresse,savings_rate,budget_goal,
+#       cenario,endividamento,emprestimo,investimento,assinaturas,
+#       reserva,transacoes,tipo_renda,aluguel,fluxo_caixa,
+#       advice_score,fraud_flag
+#   - Historico: gastos mensais em ordem cronologica (pode ser vazio).
 # ============================================================
+
+import os
 
 import joblib
 import numpy as np
 import pandas as pd
 
+# Diretorio deste modulo: os arquivos .pkl sao procurados aqui, e nao no
+# diretorio de onde o executavel foi chamado.
+DIRETORIO_BASE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _caminho(nome_arquivo):
+    """Monta o caminho absoluto de um artefato salvo ao lado deste modulo."""
+    return os.path.join(DIRETORIO_BASE, nome_arquivo)
+
+
 # Carrega o modelo e os transformadores serializados uma unica vez na importacao.
 try:
-    MODELO = joblib.load('melhor_modelo_otimizado.pkl')
-    ENCODER = joblib.load('encoder.pkl')
-    ORDINAL = joblib.load('ordinal_encoder.pkl')
-    POWER = joblib.load('power.pkl')
-    SCALER = joblib.load('scaler.pkl')
-    PCA = joblib.load('pca.pkl')
+    MODELO = joblib.load(_caminho('melhor_modelo_otimizado.pkl'))
+    ENCODER = joblib.load(_caminho('encoder.pkl'))
+    ORDINAL = joblib.load(_caminho('ordinal_encoder.pkl'))
+    POWER = joblib.load(_caminho('power.pkl'))
+    SCALER = joblib.load(_caminho('scaler.pkl'))
+    PCA = joblib.load(_caminho('pca.pkl'))
     ERRO_CARREGAMENTO = None
 except Exception as e:
     MODELO = None
-    ERRO_CARREGAMENTO = str(e)
+    try:
+        import sklearn
+        versao_sklearn = sklearn.__version__
+    except Exception:
+        versao_sklearn = "nao instalado"
+    ERRO_CARREGAMENTO = (
+        f"{type(e).__name__}: {e} "
+        f"(scikit-learn instalado: {versao_sklearn}; os .pkl foram salvos com o 1.2.2)"
+    )
+
+# Colunas usadas no pre-processamento (mesma ordem do treinamento_modelo.py).
+COLS_NOMINAIS = ['financial_scenario', 'income_type', 'category', 'cash_flow_status']
+COLS_ORDINAIS = ['financial_stress_level']
+COLS_CAUDA_LONGA = ['investment_amount', 'emergency_fund', 'rent_or_mortgage']
+COLS_NORMAIS = [
+    'monthly_income', 'credit_score', 'debt_to_income_ratio', 'loan_payment',
+    'subscription_services', 'transaction_count', 'financial_advice_score',
+    'savings_rate', 'budget_goal', 'fraud_flag'
+]
+
+QTD_CAMPOS_SIMPLIFICADO = 5
+QTD_CAMPOS_DETALHADO = 19
 
 
 def calcular_regressao_linear(historico_gastos):
     """
     Calcula a previsao para o proximo periodo (x = n + 1) usando
-    Regressao Linear Simples: y = a * x + b.
+    Regressao Linear Simples por minimos quadrados: y = a * x + b,
+    em que x e o indice do mes (1, 2, ..., n) e y o gasto do mes.
+    Retorna (previsao, a, b), ou (None, 0.0, 0.0) se houver menos
+    de 2 pontos no historico.
     """
     n = len(historico_gastos)
     if n < 2:
@@ -44,10 +91,8 @@ def calcular_regressao_linear(historico_gastos):
     soma_xy = np.sum(x * y)
     soma_x2 = np.sum(x * x)
 
+    # Com x = 1..n e n >= 2 o denominador e sempre positivo.
     denominador = n * soma_x2 - soma_x ** 2
-    
-    if denominador == 0:
-        return float(y[-1]), 0.0, float(y[-1])
 
     a = (n * soma_xy - soma_x * soma_y) / denominador
     b = (soma_y - a * soma_x) / n
@@ -57,173 +102,193 @@ def calcular_regressao_linear(historico_gastos):
     return previsao_rl, float(a), float(b)
 
 
-def processar_e_prever(dados_string):
+def _estimar_perfil_simplificado(renda, score, categoria, estresse):
     """
-    Funcao principal chamada pelo C++.
+    Modo simplificado: estima dinamicamente, a partir da renda, as
+    features que o analista nao informou (ex.: endividamento de 30%).
+    """
+    return {
+        'monthly_income': renda,
+        'credit_score': score,
+        'savings_rate': 0.1,
+        'budget_goal': renda * 0.8,
+        'financial_scenario': 'normal',
+        'debt_to_income_ratio': 0.3,
+        'loan_payment': renda * 0.1,
+        'investment_amount': renda * 0.05,
+        'subscription_services': 3,
+        'emergency_fund': 1000.0,
+        'transaction_count': 30,
+        'fraud_flag': 0,
+        'income_type': 'Salary',
+        'rent_or_mortgage': renda * 0.3,
+        'category': categoria,
+        'cash_flow_status': 'Positive',
+        'financial_advice_score': 50.0,
+        'financial_stress_level': estresse,
+    }
+
+
+def _montar_perfil(partes):
+    """
+    Converte os campos recebidos do C++ em um DataFrame de uma linha com
+    as 18 features do modelo. Retorna (DataFrame, gasto_atual).
+    """
+    renda = float(partes[0])
+    gasto_atual = float(partes[1])
+    score = float(partes[2])
+    categoria = partes[3].strip()
+    estresse = partes[4].strip()
+
+    if len(partes) == QTD_CAMPOS_SIMPLIFICADO:
+        perfil = _estimar_perfil_simplificado(renda, score, categoria, estresse)
+    else:
+        perfil = {
+            'monthly_income': renda,
+            'credit_score': score,
+            'savings_rate': float(partes[5]),
+            'budget_goal': float(partes[6]),
+            'financial_scenario': partes[7].strip(),
+            'debt_to_income_ratio': float(partes[8]),
+            'loan_payment': float(partes[9]),
+            'investment_amount': float(partes[10]),
+            'subscription_services': int(float(partes[11])),
+            'emergency_fund': float(partes[12]),
+            'transaction_count': int(float(partes[13])),
+            'income_type': partes[14].strip(),
+            'rent_or_mortgage': float(partes[15]),
+            'cash_flow_status': partes[16].strip(),
+            'financial_advice_score': float(partes[17]),
+            'fraud_flag': int(float(partes[18])),
+            'category': categoria,
+            'financial_stress_level': estresse,
+        }
+
+    return pd.DataFrame([perfil]), gasto_atual
+
+
+def _validar_categorias(dados):
+    """
+    Confere se os valores textuais existem nos encoders treinados.
+    Retorna uma mensagem de erro ou None.
+    """
+    for coluna, categorias in zip(COLS_NOMINAIS, ENCODER.categories_):
+        valor = dados.at[0, coluna]
+        if valor not in list(categorias):
+            return f"valor '{valor}' invalido para '{coluna}'. Aceitos: {', '.join(map(str, categorias))}"
+
+    niveis = list(ORDINAL.categories_[0])
+    valor = dados.at[0, COLS_ORDINAIS[0]]
+    if valor not in niveis:
+        return f"nivel de estresse '{valor}' invalido. Aceitos: {', '.join(niveis)}"
+    return None
+
+
+def _prever_ml(dados):
+    """Aplica o pipeline de pre-processamento do treinamento e o modelo .pkl."""
+    enc_nom = ENCODER.transform(dados[COLS_NOMINAIS])
+    df_nom = pd.DataFrame(enc_nom, columns=ENCODER.get_feature_names_out(COLS_NOMINAIS))
+
+    enc_ord = ORDINAL.transform(dados[COLS_ORDINAIS]).astype(float)
+    df_ord = pd.DataFrame(enc_ord, columns=COLS_ORDINAIS)
+
+    enc_power = POWER.transform(dados[COLS_CAUDA_LONGA])
+
+    df_para_escalar = pd.concat([dados[COLS_NORMAIS], df_ord, df_nom], axis=1)
+    enc_scaled = SCALER.transform(df_para_escalar)
+
+    df_final = np.hstack((enc_scaled, enc_power))
+    final_pca = PCA.transform(df_final)
+
+    return float(max(0.0, MODELO.predict(final_pca)[0]))
+
+
+def _texto_tendencia(diferenca):
+    """Converte a diferenca entre previsao e gasto atual em ALTA/QUEDA/ESTAVEL."""
+    if diferenca > 0.005:
+        return "ALTA", f"ALTA (+ R$ {diferenca:.2f})"
+    if diferenca < -0.005:
+        return "QUEDA", f"QUEDA (- R$ {abs(diferenca):.2f})"
+    return "ESTAVEL", "ESTAVEL (R$ 0.00)"
+
+
+def prever(dados_str):
+    """
+    Funcao principal chamada pelo C++ via Python C API.
+    Recebe a string formatada e devolve o relatorio comparativo.
+    Qualquer erro e devolvido como texto iniciado por "[ERRO]".
     """
     if MODELO is None:
-        return f"  [ERRO] Modelo nao encontrado. Detalhe: {ERRO_CARREGAMENTO}"
+        return f"  [ERRO] Nao foi possivel carregar o modelo/transformadores. Detalhe: {ERRO_CARREGAMENTO}"
 
     try:
         # Separa os dados do perfil selecionado da serie historica de gastos.
-        if '|' in dados_string:
-            str_perfil, str_historico = dados_string.split('|', 1)
-        else:
-            str_perfil, str_historico = dados_string, ""
-
+        str_perfil, _, str_historico = dados_str.partition('|')
         partes = str_perfil.split(',')
 
-        # =========================================================
-        # CASO 1: MODO SIMPLIFICADO (5 dados enviados pelo C++)
-        # =========================================================
-        if len(partes) == 5:
-            renda = float(partes[0])
-            gasto_atual = float(partes[1])
-            score = float(partes[2])
-            categoria = partes[3]
-            estresse = partes[4]
+        if len(partes) not in (QTD_CAMPOS_SIMPLIFICADO, QTD_CAMPOS_DETALHADO):
+            return (f"  [ERRO] Quantidade de campos invalida: {len(partes)} "
+                    f"(esperado {QTD_CAMPOS_SIMPLIFICADO} ou {QTD_CAMPOS_DETALHADO}).")
 
-            # Estima dinamicamente as variaveis faltantes com base na renda
-            dados = pd.DataFrame([{
-                'monthly_income': renda,
-                'credit_score': score,
-                'savings_rate': 0.1,
-                'budget_goal': renda * 0.8,
-                'financial_scenario': 'normal',
-                'debt_to_income_ratio': 0.3,
-                'loan_payment': renda * 0.1,
-                'investment_amount': renda * 0.05,
-                'subscription_services': 3,
-                'emergency_fund': 1000.0,
-                'transaction_count': 30,
-                'fraud_flag': 0,
-                'income_type': 'Salary',
-                'rent_or_mortgage': renda * 0.3,
-                'category': categoria,
-                'cash_flow_status': 'Positive',
-                'financial_advice_score': 50.0,
-                'financial_stress_level': estresse
-            }])
+        dados, gasto_atual = _montar_perfil(partes)
 
-        # =========================================================
-        # CASO 2: MODO DETALHADO (19 dados enviados pelo C++)
-        # =========================================================
-        else:
-            renda = float(partes[0])
-            gasto_atual = float(partes[1])
-            score = float(partes[2])
-            categoria = partes[3]
-            estresse = partes[4]
-            savings = float(partes[5])
-            budget = float(partes[6])
-            scenario = partes[7]
-            dirt = float(partes[8])
-            loan = float(partes[9])
-            invest = float(partes[10])
-            subs = int(partes[11])
-            fund = float(partes[12])
-            trans = int(partes[13])
-            inc_type = partes[14]
-            rent = float(partes[15])
-            flow = partes[16]
-            advice = float(partes[17])
-            fraud = int(partes[18])
-
-            dados = pd.DataFrame([{
-                'monthly_income': renda,
-                'credit_score': score,
-                'savings_rate': savings,
-                'budget_goal': budget,
-                'financial_scenario': scenario,
-                'debt_to_income_ratio': dirt,
-                'loan_payment': loan,
-                'investment_amount': invest,
-                'subscription_services': subs,
-                'emergency_fund': fund,
-                'transaction_count': trans,
-                'fraud_flag': fraud,
-                'income_type': inc_type,
-                'rent_or_mortgage': rent,
-                'category': categoria,
-                'cash_flow_status': flow,
-                'financial_advice_score': advice,
-                'financial_stress_level': estresse
-            }])
-
-        # =========================================================
-        # PIPELINE DE PRE-PROCESSAMENTO (identico ao treinamento)
-        # =========================================================
-        cols_nominais = ['financial_scenario', 'income_type', 'category', 'cash_flow_status']
-        enc_nom = ENCODER.transform(dados[cols_nominais])
-        df_nom = pd.DataFrame(enc_nom, columns=ENCODER.get_feature_names_out(cols_nominais))
-
-        cols_ordinais = ['financial_stress_level']
-        enc_ord = ORDINAL.transform(dados[cols_ordinais]).astype(float)
-        df_ord = pd.DataFrame(enc_ord, columns=cols_ordinais)
-
-        cols_cauda_longa = ['investment_amount', 'emergency_fund', 'rent_or_mortgage']
-        enc_power = POWER.transform(dados[cols_cauda_longa])
-        df_power = pd.DataFrame(enc_power, columns=cols_cauda_longa)
-
-        cols_normais = [
-            'monthly_income', 'credit_score', 'debt_to_income_ratio', 'loan_payment',
-            'subscription_services', 'transaction_count', 'financial_advice_score',
-            'savings_rate', 'budget_goal', 'fraud_flag'
-        ]
-
-        df_para_escalar = pd.concat([dados[cols_normais], df_ord, df_nom], axis=1)
-        enc_scaled = SCALER.transform(df_para_escalar)
-
-        df_final = np.hstack((enc_scaled, df_power.values))
-        final_pca = PCA.transform(df_final)
+        erro = _validar_categorias(dados)
+        if erro is not None:
+            return f"  [ERRO] {erro}"
 
         # =========================================================
         # 1) PREVISAO VIA MACHINE LEARNING (.pkl)
         # =========================================================
-        previsao_ml = float(max(0.0, MODELO.predict(final_pca)[0]))
-        diferenca_ml = previsao_ml - gasto_atual
-
-        if diferenca_ml > 0:
-            tendencia_ml = f"ALTA (+ R$ {diferenca_ml:.2f})"
-        elif diferenca_ml < 0:
-            tendencia_ml = f"QUEDA (- R$ {abs(diferenca_ml):.2f})"
-        else:
-            tendencia_ml = "ESTAVEL (R$ 0.00)"
+        previsao_ml = _prever_ml(dados)
+        tendencia_curta, tendencia_ml = _texto_tendencia(previsao_ml - gasto_atual)
 
         # =========================================================
-        # 2) PREVISAO VIA REGRESSAO LINEAR SIMPLES (Historico)
+        # 2) PREVISAO VIA REGRESSAO LINEAR SIMPLES (historico)
         # =========================================================
         historico = [float(v) for v in str_historico.split(';') if v.strip() != ""]
         previsao_rl, coef_a, coef_b = calcular_regressao_linear(historico)
 
         if previsao_rl is not None:
-            dif_modelos = previsao_ml - previsao_rl
+            _, tendencia_rl = _texto_tendencia(previsao_rl - historico[-1])
             linha_rl = (
                 f"  Regressao Linear Simples : R$ {previsao_rl:.2f} "
                 f"(reta y = {coef_a:.2f}x + {coef_b:.2f}, n={len(historico)})\n"
-                f"  Diferenca (ML - Reg.Lin) : R$ {dif_modelos:+.2f}"
+                f"  Tendencia (Reg. Linear)  : {tendencia_rl}\n"
+                f"  Diferenca (ML - Reg.Lin) : R$ {previsao_ml - previsao_rl:+.2f}"
             )
+            resumo_rl = f"{previsao_rl:.2f}"
         else:
             linha_rl = (
                 "  Regressao Linear Simples : Indisponivel "
-                "(cadastre ao menos 2 perfis para tragar a reta de tendencia)"
+                "(cadastre ao menos 2 perfis para tracar a reta de tendencia)"
             )
+            resumo_rl = "N/D"
 
         # =========================================================
         # FORMATACAO DO RELATORIO COMPARATIVO
         # =========================================================
+        modo = "Simplificado (features estimadas)" if len(partes) == QTD_CAMPOS_SIMPLIFICADO else "Detalhado"
         relatorio = (
             "  ======================================================================\n"
             "  COMPARATIVO PREDITIVO DE GASTOS (PYTHON + MACHINE LEARNING)\n"
             "  ======================================================================\n"
+            f"  Modo do Perfil           : {modo}\n"
             f"  Gasto Historico Base     : R$ {gasto_atual:.2f}\n"
             f"  Previsao Modelo ML (.pkl): R$ {previsao_ml:.2f}\n"
             f"  Tendencia (Modelo ML)    : {tendencia_ml}\n"
             "  ----------------------------------------------------------------------\n"
             f"{linha_rl}\n"
+            "  ----------------------------------------------------------------------\n"
+            f"  Resumo -> RL: {resumo_rl} | ML: {previsao_ml:.2f} | Tendencia: {tendencia_curta.capitalize()}\n"
             "  ======================================================================"
         )
         return relatorio
 
+    except ValueError as e:
+        return f"  [ERRO] Dados numericos invalidos recebidos do C++: {e}"
     except Exception as e:
-        return f"  [ERRO] Falha durante a execucao da previsao: {str(e)}"
+        return f"  [ERRO] Falha durante a execucao da previsao: {type(e).__name__}: {e}"
+
+
+# Nome antigo mantido por compatibilidade.
+processar_e_prever = prever

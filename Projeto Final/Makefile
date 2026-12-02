@@ -29,8 +29,10 @@ else
     RM = rm -f
     EXE = analise_financeira
     # Caminhos padrão do Linux (usa o pkg-config para descobrir a versão)
-    PY_INC = $(shell pkg-config --cflags python3 2>/dev/null)
-    PY_LIB = $(shell pkg-config --libs python3 2>/dev/null)
+    # "python3-embed" (Python >= 3.8) inclui o -lpython3.x necessario para
+    # embutir o interpretador; "python3" sozinho nao linka a biblioteca.
+    PY_INC = $(shell pkg-config --cflags python3-embed 2>/dev/null || pkg-config --cflags python3 2>/dev/null)
+    PY_LIB = $(shell pkg-config --libs python3-embed 2>/dev/null || pkg-config --libs python3 2>/dev/null)
 endif
 
 # Bibliotecas extras (SQLite) e inclusões

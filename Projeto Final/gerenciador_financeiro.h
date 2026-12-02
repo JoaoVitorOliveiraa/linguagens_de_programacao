@@ -37,6 +37,7 @@ private:
     // Metodos auxiliares privados
     string obterHistoricoGastos(sqlite3* db);
     string obterDadosParaPrevisao(int id);
+    void configurarCaminhoPython();
     string chamarPython(string nomeFuncaoPython, string parametro);
 };
 

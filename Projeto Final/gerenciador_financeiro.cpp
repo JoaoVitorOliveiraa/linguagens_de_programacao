@@ -8,6 +8,15 @@
 #include "gerenciador_financeiro.h"
 
 // ------------------------------------------------------------
+// textoColuna: le uma coluna TEXT do SQLite com seguranca,
+// devolvendo "" quando o valor armazenado for NULL.
+// ------------------------------------------------------------
+static string textoColuna(sqlite3_stmt* stmt, int coluna) {
+    const unsigned char* texto = sqlite3_column_text(stmt, coluna);
+    return texto ? string((const char*)texto) : string("");
+}
+
+// ------------------------------------------------------------
 // Construtor: abre o banco SQLite e garante que a tabela
 // "perfis" exista com todas as 22 colunas necessarias.
 // ------------------------------------------------------------
@@ -168,12 +177,16 @@ bool GerenciadorFinanceiro::excluirPerfil(int id) {
 
 // ------------------------------------------------------------
 // obterHistoricoGastos: coleta todos os valores de gastoTotal
-// registrados no banco (em ordem cronologica de insercao) e
-// formata como string separada por ';' para a Regressao Linear.
+// registrados no banco em ordem cronologica (ano, depois mes,
+// a partir do campo mes_ano no formato MM/AAAA; empates pelo
+// ID) e formata como string separada por ';' para a Regressao
+// Linear Simples.
 // ------------------------------------------------------------
 string GerenciadorFinanceiro::obterHistoricoGastos(sqlite3* db) {
     string historico = "";
-    string sql = "SELECT gastoTotal FROM perfis ORDER BY id ASC;";
+    string sql = "SELECT gastoTotal FROM perfis "
+                 "ORDER BY CAST(substr(mes_ano, 4, 4) AS INTEGER), "
+                 "CAST(substr(mes_ano, 1, 2) AS INTEGER), id;";
     sqlite3_stmt* stmt = NULL;
 
     if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
@@ -214,12 +227,12 @@ string GerenciadorFinanceiro::obterDadosParaPrevisao(int id) {
             sqlite3_bind_int(stmt, 1, id);
 
             if (sqlite3_step(stmt) == SQLITE_ROW) {
-                string tipo = (const char*)sqlite3_column_text(stmt, 0);
+                string tipo = textoColuna(stmt, 0);
                 double renda = sqlite3_column_double(stmt, 1);
                 double gasto = sqlite3_column_double(stmt, 2);
                 double score = sqlite3_column_double(stmt, 3);
-                string cat = (const char*)sqlite3_column_text(stmt, 4);
-                string est = (const char*)sqlite3_column_text(stmt, 5);
+                string cat = textoColuna(stmt, 4);
+                string est = textoColuna(stmt, 5);
 
                 string payloadPerfil;
                 if (tipo == "S") {
@@ -230,16 +243,16 @@ string GerenciadorFinanceiro::obterDadosParaPrevisao(int id) {
                     // Modo Detalhado: todas as 19 features
                     double savings = sqlite3_column_double(stmt, 6);
                     double budget = sqlite3_column_double(stmt, 7);
-                    string scenario = (const char*)sqlite3_column_text(stmt, 8);
+                    string scenario = textoColuna(stmt, 8);
                     double dirt = sqlite3_column_double(stmt, 9);
                     double loan = sqlite3_column_double(stmt, 10);
                     double invest = sqlite3_column_double(stmt, 11);
                     int subs = sqlite3_column_int(stmt, 12);
                     double fund = sqlite3_column_double(stmt, 13);
                     int trans = sqlite3_column_int(stmt, 14);
-                    string inc_type = (const char*)sqlite3_column_text(stmt, 15);
+                    string inc_type = textoColuna(stmt, 15);
                     double rent = sqlite3_column_double(stmt, 16);
-                    string flow = (const char*)sqlite3_column_text(stmt, 17);
+                    string flow = textoColuna(stmt, 17);
                     double advice = sqlite3_column_double(stmt, 18);
                     int fraud = sqlite3_column_int(stmt, 19);
 
@@ -267,52 +280,105 @@ string GerenciadorFinanceiro::obterDadosParaPrevisao(int id) {
 }
 
 // ------------------------------------------------------------
-// chamarPython: importa o modulo motor_preditivo.py, invoca a
-// funcao especificada passando a string de parametros e
-// retorna o texto formatado produzido pelo Python.
+// configurarCaminhoPython: adiciona ao sys.path, uma unica vez,
+// o diretorio atual (onde ficam motor_preditivo.py e os .pkl)
+// e, no Windows/MSYS2, a pasta de pacotes do Python.
 // ------------------------------------------------------------
-string GerenciadorFinanceiro::chamarPython(string nomeFuncaoPython, string parametro) {
-    PyObject* sysPath = PySys_GetObject("path");
+void GerenciadorFinanceiro::configurarCaminhoPython() {
+    static bool configurado = false;
+    if (configurado) {
+        return;
+    }
+
+    PyObject* sysPath = PySys_GetObject("path");  // referencia emprestada
+    if (sysPath == NULL) {
+        return;
+    }
+
     PyObject* pDirAtual = PyUnicode_FromString(".");
-    PyList_Append(sysPath, pDirAtual);
-    Py_DECREF(pDirAtual);
+    if (pDirAtual != NULL) {
+        PyList_Insert(sysPath, 0, pDirAtual);
+        Py_DECREF(pDirAtual);
+    }
 
     #ifdef _WIN32
         PyObject* pWinPkg = PyUnicode_FromString("C:/msys64/ucrt64/lib/python3.10/site-packages");
-        PyList_Append(sysPath, pWinPkg);
-        Py_DECREF(pWinPkg);
+        if (pWinPkg != NULL) {
+            PyList_Append(sysPath, pWinPkg);
+            Py_DECREF(pWinPkg);
+        }
     #endif
 
-    PyObject* pName = PyUnicode_DecodeFSDefault("motor_preditivo");
-    PyObject* pModule = PyImport_Import(pName);
-    Py_DECREF(pName);
+    configurado = true;
+}
 
+// ------------------------------------------------------------
+// chamarPython: importa o modulo motor_preditivo.py, invoca a
+// funcao especificada passando a string de parametros e
+// retorna o texto formatado produzido pelo Python.
+// Toda referencia nova (PyObject*) e liberada com Py_DECREF,
+// e os erros do interpretador sao exibidos com PyErr_Print.
+// ------------------------------------------------------------
+string GerenciadorFinanceiro::chamarPython(string nomeFuncaoPython, string parametro) {
+    if (!Py_IsInitialized()) {
+        return "Erro: O interpretador Python nao foi inicializado.";
+    }
+
+    configurarCaminhoPython();
+
+    // 1) Importa o modulo (fica em cache em sys.modules apos a 1a vez).
+    PyObject* pModule = PyImport_ImportModule("motor_preditivo");
     if (pModule == NULL) {
         PyErr_Print();
-        return "Erro: Nao foi possivel importar motor_preditivo.py.";
+        return "Erro: Nao foi possivel importar motor_preditivo.py. "
+               "Execute o programa a partir da pasta do projeto e confira as dependencias (pandas, scikit-learn, joblib).";
     }
 
+    // 2) Obtem a funcao e confere se ela pode ser chamada.
     PyObject* pFunc = PyObject_GetAttrString(pModule, nomeFuncaoPython.c_str());
-
-    if (pFunc != NULL && PyCallable_Check(pFunc)) {
-        PyObject* pArgs = PyTuple_Pack(1, PyUnicode_FromString(parametro.c_str()));
-        PyObject* pValue = PyObject_CallObject(pFunc, pArgs);
-        Py_DECREF(pArgs);
-
-        if (pValue != NULL) {
-            string resultado = PyUnicode_AsUTF8(pValue);
-            Py_DECREF(pValue);
-            Py_DECREF(pFunc);
-            Py_DECREF(pModule);
-            return resultado;
-        } else {
+    if (pFunc == NULL || !PyCallable_Check(pFunc)) {
+        if (PyErr_Occurred()) {
             PyErr_Print();
         }
+        Py_XDECREF(pFunc);
+        Py_DECREF(pModule);
+        return "Erro: A funcao '" + nomeFuncaoPython + "' nao existe em motor_preditivo.py.";
     }
 
-    Py_XDECREF(pFunc);
+    // 3) Converte a string C++ para str do Python e monta a tupla de argumentos.
+    PyObject* pArg = PyUnicode_FromString(parametro.c_str());
+    if (pArg == NULL) {
+        PyErr_Print();
+        Py_DECREF(pFunc);
+        Py_DECREF(pModule);
+        return "Erro: Falha ao converter os dados do perfil para o Python.";
+    }
+    PyObject* pArgs = PyTuple_Pack(1, pArg);  // a tupla ganha sua propria referencia
+    Py_DECREF(pArg);
+
+    // 4) Chama a funcao e converte o retorno (str) de volta para std::string.
+    PyObject* pValue = (pArgs != NULL) ? PyObject_CallObject(pFunc, pArgs) : NULL;
+    Py_XDECREF(pArgs);
+
+    string resultado = "Erro: Falha ao executar a funcao no modulo Python.";
+    if (pValue != NULL) {
+        const char* texto = PyUnicode_Check(pValue) ? PyUnicode_AsUTF8(pValue) : NULL;
+        if (texto != NULL) {
+            resultado = texto;
+        } else {
+            if (PyErr_Occurred()) {
+                PyErr_Print();
+            }
+            resultado = "Erro: O modulo Python retornou um valor que nao e texto.";
+        }
+        Py_DECREF(pValue);
+    } else {
+        PyErr_Print();
+    }
+
+    Py_DECREF(pFunc);
     Py_DECREF(pModule);
-    return "Erro: Falha ao executar a funcao no modulo Python.";
+    return resultado;
 }
 
 // ------------------------------------------------------------
@@ -326,6 +392,6 @@ void GerenciadorFinanceiro::preverGastosPython(int id) {
         return;
     }
 
-    string resultado = chamarPython("processar_e_prever", dados);
+    string resultado = chamarPython("prever", dados);
     cout << "\n" << resultado << "\n";
 }
