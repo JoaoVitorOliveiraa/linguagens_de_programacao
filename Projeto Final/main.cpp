@@ -440,7 +440,10 @@ int main(int argc, char *argv[]) {
 
             cout << CINZA_TEXTO << "  Calculando previsao no Python..." << RESET << endl;
             try {
-                cout << "\n" << motor.prever(dados) << endl;
+                // Relatorio em verde; mensagens de erro do Python em vermelho.
+                string relatorio = motor.prever(dados);
+                bool erro = relatorio.find("[ERRO]") != string::npos;
+                cout << "\n" << (erro ? VERMELHO : VERDE) << relatorio << RESET << endl;
             } catch (PythonException &except) {
                 cout << VERMELHO << except.what() << RESET << endl;
             }
