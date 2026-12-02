@@ -47,10 +47,9 @@ all: $(EXE)
 # O executável depende de todos os objetos.
 $(EXE): $(OBJ)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -o $(EXE) $(OBJ) $(LIBS)
-	@echo "=============================================="
-	@echo " Compilacao concluida com sucesso! "
-	@echo " Digite 'make run' para executar. "
-	@echo "=============================================="
+	@echo ==============================================
+	@echo      Compilacao concluida com sucesso! 
+	@echo ==============================================
 
 # Compila main.cpp
 main.o: main.cpp gerenciador_financeiro.h perfil_financeiro.h

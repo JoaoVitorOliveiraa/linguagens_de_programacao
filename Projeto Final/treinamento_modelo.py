@@ -159,36 +159,50 @@ configuracoes = {
     "Polinomial L1 (Lasso)": {
         "modelo": make_pipeline(PolynomialFeatures(), Lasso(max_iter=50000, tol=0.01)),
         "grade": {
-            "polynomialfeatures__degree": [1, 2, 3],
-            "lasso__alpha": [0.0001, 0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0],
+            "polynomialfeatures__degree": [3],
+            "lasso__alpha": [173.4],
         },
     },
     "Polinomial L2 (Ridge)": {
         "modelo": make_pipeline(PolynomialFeatures(), Ridge()),
         "grade": {
-            "polynomialfeatures__degree": [1, 2, 3],
-            "ridge__alpha": [0.0001, 0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0],
+            "polynomialfeatures__degree": [3],
+            "ridge__alpha": [13000000000000000.0],
         },
     },
     "Random Forest": {
         "modelo": RandomForestRegressor(random_state=30, n_jobs=-1),
         "grade": {
-            "n_estimators": [100, 200, 300],
-            "max_depth": [None, 10, 20, 30],
-            "min_samples_split": [2, 5, 10],
-            "min_samples_leaf": [1, 2, 4],
+            "n_estimators": [270],
+            "max_depth": [1],
         },
     },
     "SVR": {
         "modelo": SVR(),
         "grade": {
-            "kernel": ["rbf", "linear"],
-            "C": [0.001, 0.01, 0.1, 1, 10, 100],
-            "epsilon": [0.01, 0.1, 0.5],
-            "gamma": ["scale", "auto"],
+            "kernel": ["rbf"],
+            "C": [1],
+            "epsilon": [1.39],
+            "gamma": ["auto"],
         },
     },
 }
+
+# -------------------------------------------------------------------------
+# Metodologia de Otimização de Hiperparâmetros (Busca Iterativa)
+# -------------------------------------------------------------------------
+# Os hiperparâmetros de cada modelo foram ajustados de forma iterativa via
+# GridSearchCV com validação cruzada K-Fold (5 partições), avaliando o RMSE:
+#
+# 1. Exploração ampla: iniciou-se com uma grade espaçada cobrindo diferentes
+#    ordens de grandeza e níveis de complexidade para identificar a região
+#    mais promissora de cada algoritmo.
+# 2. Podas e direcionamento: faixas de parâmetros que geraram sobreajuste ou
+#    pioraram o erro de validação foram descartadas, deslocando a grade na
+#    direção em que o RMSE de validação cruzada apresentou queda.
+# 3. Refinamento fino: reduziu-se o passo entre os valores candidatos ao redor
+#    do melhor ponto encontrado até atingir estabilidade nas métricas.
+# -------------------------------------------------------------------------
 
 resultados_otimizados = otimizar_e_comparar_modelos(
     configuracoes,

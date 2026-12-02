@@ -1,10 +1,20 @@
+// ============================================================
+// Arquivo: gerenciador_financeiro.cpp
+// Descricao: Implementacao das operacoes de banco de dados
+//            SQLite (com prepared statements) e da ponte
+//            nativa entre C++ e Python via Python C API.
+// ============================================================
+
 #include "gerenciador_financeiro.h"
 
-GerenciadorFinanceiro::GerenciadorFinanceiro(string nomeBanco) {
-    nomeArquivoBanco = nomeBanco;
-    sqlite3 *db;
+// ------------------------------------------------------------
+// Construtor: abre o banco SQLite e garante que a tabela
+// "perfis" exista com todas as 22 colunas necessarias.
+// ------------------------------------------------------------
+GerenciadorFinanceiro::GerenciadorFinanceiro(string nomeBanco)
+    : nomeArquivoBanco(nomeBanco) {
+    sqlite3* db = NULL;
     if (sqlite3_open(nomeArquivoBanco.c_str(), &db) == SQLITE_OK) {
-        // Tabela atualizada com todas as colunas do dataset
         string sql = "CREATE TABLE IF NOT EXISTS perfis ("
                      "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                      "mes_ano TEXT, tipo TEXT, renda REAL, score REAL, income_type TEXT, "
@@ -12,192 +22,212 @@ GerenciadorFinanceiro::GerenciadorFinanceiro(string nomeBanco) {
                      "debt_to_income_ratio REAL, loan_payment REAL, rent_or_mortgage REAL, "
                      "investment_amount REAL, emergency_fund REAL, subscription_services INTEGER, "
                      "transaction_count INTEGER, savings_rate REAL, budget_goal REAL, "
-                     "financial_scenario TEXT, cash_flow_status TEXT);";
+                     "financial_scenario TEXT, cash_flow_status TEXT, "
+                     "financial_advice_score REAL, fraud_flag INTEGER);";
         sqlite3_exec(db, sql.c_str(), 0, 0, 0);
     }
-    sqlite3_close(db);
+    if (db != NULL) {
+        sqlite3_close(db);
+    }
 }
 
-void GerenciadorFinanceiro::inserirPerfil(PerfilFinanceiro p) {
-    sqlite3 *db;
+// ------------------------------------------------------------
+// inserirPerfil: insere um objeto PerfilFinanceiro no SQLite
+// utilizando sqlite3_prepare_v2 e bind seguro de parametros.
+// ------------------------------------------------------------
+bool GerenciadorFinanceiro::inserirPerfil(const PerfilFinanceiro& p) {
+    sqlite3* db = NULL;
+    bool sucesso = false;
+
     if (sqlite3_open(nomeArquivoBanco.c_str(), &db) == SQLITE_OK) {
-        
-        // Query com placeholders (?) para evitar erros de formatação e SQL Injection
         string sql = "INSERT INTO perfis (mes_ano, tipo, renda, score, income_type, "
                      "nivelEstresse, categoriaPrincipal, gastoTotal, debt_to_income_ratio, "
                      "loan_payment, rent_or_mortgage, investment_amount, emergency_fund, "
                      "subscription_services, transaction_count, savings_rate, budget_goal, "
-                     "financial_scenario, cash_flow_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
-        
-        sqlite3_stmt *stmt;
-        
-        if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
-            // Amarrando (bind) os valores nas posições corretas
-            sqlite3_bind_text(stmt, 1, p.mesAno.c_str(), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(stmt, 2, p.tipo.c_str(), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_double(stmt, 3, p.renda);
-            sqlite3_bind_double(stmt, 4, p.score);
-            sqlite3_bind_text(stmt, 5, p.income_type.c_str(), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(stmt, 6, p.nivelEstresse.c_str(), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(stmt, 7, p.categoriaPrincipal.c_str(), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_double(stmt, 8, p.gastoTotal);
-            sqlite3_bind_double(stmt, 9, p.debt_to_income_ratio);
-            sqlite3_bind_double(stmt, 10, p.loan_payment);
-            sqlite3_bind_double(stmt, 11, p.rent_or_mortgage);
-            sqlite3_bind_double(stmt, 12, p.investment_amount);
-            sqlite3_bind_double(stmt, 13, p.emergency_fund);
-            sqlite3_bind_int(stmt, 14, p.subscription_services);
-            sqlite3_bind_int(stmt, 15, p.transaction_count);
-            sqlite3_bind_double(stmt, 16, p.savings_rate);
-            sqlite3_bind_double(stmt, 17, p.budget_goal);
-            sqlite3_bind_text(stmt, 18, p.financial_scenario.c_str(), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(stmt, 19, p.cash_flow_status.c_str(), -1, SQLITE_TRANSIENT);
+                     "financial_scenario, cash_flow_status, financial_advice_score, fraud_flag) "
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
 
-            // Executa a inserção
+        sqlite3_stmt* stmt = NULL;
+
+        if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
+            sqlite3_bind_text(stmt, 1, p.getMesAno().c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(stmt, 2, p.getTipo().c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_double(stmt, 3, p.getRenda());
+            sqlite3_bind_double(stmt, 4, p.getScore());
+            sqlite3_bind_text(stmt, 5, p.getIncomeType().c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(stmt, 6, p.getNivelEstresse().c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(stmt, 7, p.getCategoriaPrincipal().c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_double(stmt, 8, p.getGastoTotal());
+            sqlite3_bind_double(stmt, 9, p.getDebtToIncomeRatio());
+            sqlite3_bind_double(stmt, 10, p.getLoanPayment());
+            sqlite3_bind_double(stmt, 11, p.getRentOrMortgage());
+            sqlite3_bind_double(stmt, 12, p.getInvestmentAmount());
+            sqlite3_bind_double(stmt, 13, p.getEmergencyFund());
+            sqlite3_bind_int(stmt, 14, p.getSubscriptionServices());
+            sqlite3_bind_int(stmt, 15, p.getTransactionCount());
+            sqlite3_bind_double(stmt, 16, p.getSavingsRate());
+            sqlite3_bind_double(stmt, 17, p.getBudgetGoal());
+            sqlite3_bind_text(stmt, 18, p.getFinancialScenario().c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(stmt, 19, p.getCashFlowStatus().c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_double(stmt, 20, p.getFinancialAdviceScore());
+            sqlite3_bind_int(stmt, 21, p.getFraudFlag());
+
             if (sqlite3_step(stmt) == SQLITE_DONE) {
-                cout << "Perfil cadastrado com sucesso!" << endl;
-            } else {
-                cout << "Erro ao cadastrar perfil: " << sqlite3_errmsg(db) << endl;
+                sucesso = true;
             }
-        } else {
-            cout << "Erro ao preparar a query: " << sqlite3_errmsg(db) << endl;
         }
-        
-        sqlite3_finalize(stmt);
-    } else {
-        cout << "Erro ao abrir o banco de dados." << endl;
+        if (stmt != NULL) {
+            sqlite3_finalize(stmt);
+        }
     }
-    sqlite3_close(db);
+
+    if (db != NULL) {
+        sqlite3_close(db);
+    }
+    return sucesso;
 }
 
+// ------------------------------------------------------------
+// buscarTodosPerfis: consulta todos os registros cadastrados
+// no banco e retorna um vector de objetos PerfilFinanceiro.
+// ------------------------------------------------------------
 vector<PerfilFinanceiro> GerenciadorFinanceiro::buscarTodosPerfis() {
     vector<PerfilFinanceiro> lista;
-    sqlite3 *db;
-    
+    sqlite3* db = NULL;
+
     if (sqlite3_open(nomeArquivoBanco.c_str(), &db) == SQLITE_OK) {
-        string sql = "SELECT id, mes_ano, tipo, renda, gastoTotal, score, categoriaPrincipal, nivelEstresse FROM perfis;";
-        sqlite3_stmt *stmt;
-        
-        if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, 0) == SQLITE_OK) {
+        string sql = "SELECT id, mes_ano, tipo, renda, gastoTotal, score, "
+                     "categoriaPrincipal, nivelEstresse FROM perfis ORDER BY id ASC;";
+        sqlite3_stmt* stmt = NULL;
+
+        if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
             while (sqlite3_step(stmt) == SQLITE_ROW) {
-                PerfilFinanceiro p; // Cria vazio (construtor padrão)
-                
-                p.id = sqlite3_column_int(stmt, 0);
-                p.mesAno = (const char*)sqlite3_column_text(stmt, 1);
-                p.tipo = (const char*)sqlite3_column_text(stmt, 2);
-                p.renda = sqlite3_column_double(stmt, 3);
-                p.gastoTotal = sqlite3_column_double(stmt, 4);
-                p.score = sqlite3_column_double(stmt, 5);
-                p.categoriaPrincipal = (const char*)sqlite3_column_text(stmt, 6);
-                p.nivelEstresse = (const char*)sqlite3_column_text(stmt, 7);
-                
+                PerfilFinanceiro p;
+                p.setId(sqlite3_column_int(stmt, 0));
+
+                const unsigned char* mes = sqlite3_column_text(stmt, 1);
+                const unsigned char* tipo = sqlite3_column_text(stmt, 2);
+                const unsigned char* cat = sqlite3_column_text(stmt, 6);
+                const unsigned char* est = sqlite3_column_text(stmt, 7);
+
+                p.setMesAno(mes ? (const char*)mes : "");
+                p.setTipo(tipo ? (const char*)tipo : "S");
+                p.setRenda(sqlite3_column_double(stmt, 3));
+                p.setGastoTotal(sqlite3_column_double(stmt, 4));
+                p.setScore(sqlite3_column_double(stmt, 5));
+                p.setCategoriaPrincipal(cat ? (const char*)cat : "");
+                p.setNivelEstresse(est ? (const char*)est : "");
+
                 lista.push_back(p);
             }
         }
-        sqlite3_finalize(stmt);
+        if (stmt != NULL) {
+            sqlite3_finalize(stmt);
+        }
     }
-    sqlite3_close(db);
+
+    if (db != NULL) {
+        sqlite3_close(db);
+    }
     return lista;
 }
 
-void GerenciadorFinanceiro::excluirPerfil(int id) {
-    sqlite3 *db;
+// ------------------------------------------------------------
+// excluirPerfil: remove um registro pelo ID usando prepared
+// statement e verifica se alguma linha foi realmente afetada.
+// ------------------------------------------------------------
+bool GerenciadorFinanceiro::excluirPerfil(int id) {
+    sqlite3* db = NULL;
+    bool removido = false;
+
     if (sqlite3_open(nomeArquivoBanco.c_str(), &db) == SQLITE_OK) {
-        string sql = "DELETE FROM perfis WHERE id = " + to_string(id) + ";";
-        sqlite3_exec(db, sql.c_str(), 0, 0, 0);
-        cout << "Perfil ID " << id << " excluido!" << endl;
-    }
-    sqlite3_close(db);
-}
+        string sql = "DELETE FROM perfis WHERE id = ?;";
+        sqlite3_stmt* stmt = NULL;
 
-// =====================================================================
-// Integração Python
-// =====================================================================
+        if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
+            sqlite3_bind_int(stmt, 1, id);
 
-void GerenciadorFinanceiro::preverGastosPython(int id) {
-    string dados = obterDadosParaPrevisao(id);
-    if (dados.find("Erro") != string::npos) {
-        cout << "\n" << dados << endl;
-        return;
-    }
-    string resultado = chamarPython("processar_e_prever", dados);
-    cout << "\n" << resultado << endl;
-}
-
-string GerenciadorFinanceiro::chamarPython(string nomeFuncaoPython, string parametro) {
-    // Configurando os caminhos do Python
-    PyObject* sysPath = PySys_GetObject("path");
-    PyList_Append(sysPath, PyUnicode_FromString("."));
-    PyList_Append(sysPath, PyUnicode_FromString("C:/msys64/ucrt64/lib/python3.10/site-packages"));
-
-    PyObject* pName = PyUnicode_DecodeFSDefault("motor_preditivo");
-    PyObject* pModule = PyImport_Import(pName);
-    
-    if (pModule == NULL) {
-        PyErr_Print(); 
-        Py_DECREF(pName);
-        return "Erro: Nao foi possivel importar o motor_preditivo.py.";
-    }
-    
-    PyObject* pFunc = PyObject_GetAttrString(pModule, nomeFuncaoPython.c_str());
-    
-    if (pFunc && PyCallable_Check(pFunc)) {
-        PyObject* pArgs = PyTuple_Pack(1, PyUnicode_FromString(parametro.c_str()));
-        PyObject* pValue = PyObject_CallObject(pFunc, pArgs);
-        
-        if (pValue != NULL) {
-            string resultado = PyUnicode_AsUTF8(pValue);
-            Py_DECREF(pValue);
-            Py_DECREF(pArgs);
-            Py_DECREF(pFunc);
-            Py_DECREF(pModule);
-            Py_DECREF(pName);
-            return resultado;
-        } else {
-            PyErr_Print(); 
+            if (sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0) {
+                removido = true;
+            }
+        }
+        if (stmt != NULL) {
+            sqlite3_finalize(stmt);
         }
     }
-    
-    Py_DECREF(pModule);
-    Py_DECREF(pName);
-    return "Erro: Falha ao executar a funcao Python.";
+
+    if (db != NULL) {
+        sqlite3_close(db);
+    }
+    return removido;
 }
 
+// ============================================================
+// Integracao com Python via Python C API
+// ============================================================
+
+// ------------------------------------------------------------
+// obterHistoricoGastos: coleta todos os valores de gastoTotal
+// registrados no banco (em ordem cronologica de insercao) e
+// formata como string separada por ';' para a Regressao Linear.
+// ------------------------------------------------------------
+string GerenciadorFinanceiro::obterHistoricoGastos(sqlite3* db) {
+    string historico = "";
+    string sql = "SELECT gastoTotal FROM perfis ORDER BY id ASC;";
+    sqlite3_stmt* stmt = NULL;
+
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
+        bool primeiro = true;
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            double gasto = sqlite3_column_double(stmt, 0);
+            if (!primeiro) {
+                historico += ";";
+            }
+            historico += to_string(gasto);
+            primeiro = false;
+        }
+    }
+    if (stmt != NULL) {
+        sqlite3_finalize(stmt);
+    }
+    return historico;
+}
+
+// ------------------------------------------------------------
+// obterDadosParaPrevisao: busca os dados do perfil solicitado
+// e anexa o historico de gastos no formato:
+// "<features_separadas_por_virgula>|<gasto1;gasto2;...>"
+// ------------------------------------------------------------
 string GerenciadorFinanceiro::obterDadosParaPrevisao(int id) {
-    sqlite3 *db;
-    string dados = "Erro: Perfil nao encontrado.";
-    
+    sqlite3* db = NULL;
+    string dados = "Erro: Perfil com ID " + to_string(id) + " nao encontrado.";
+
     if (sqlite3_open(nomeArquivoBanco.c_str(), &db) == SQLITE_OK) {
         string sql = "SELECT tipo, renda, gastoTotal, score, categoriaPrincipal, nivelEstresse, "
                      "savings_rate, budget_goal, financial_scenario, debt_to_income_ratio, "
                      "loan_payment, investment_amount, subscription_services, emergency_fund, "
                      "transaction_count, income_type, rent_or_mortgage, cash_flow_status, "
-                     "financial_advice_score, fraud_flag FROM perfis WHERE id = " + to_string(id) + ";";
-        sqlite3_stmt *stmt;
-        
-        if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, 0) == SQLITE_OK) {
+                     "financial_advice_score, fraud_flag FROM perfis WHERE id = ?;";
+        sqlite3_stmt* stmt = NULL;
+
+        if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
+            sqlite3_bind_int(stmt, 1, id);
+
             if (sqlite3_step(stmt) == SQLITE_ROW) {
                 string tipo = (const char*)sqlite3_column_text(stmt, 0);
-                
-                // Se for Simplificado, envia apenas os 5 primeiros dados.
+                double renda = sqlite3_column_double(stmt, 1);
+                double gasto = sqlite3_column_double(stmt, 2);
+                double score = sqlite3_column_double(stmt, 3);
+                string cat = (const char*)sqlite3_column_text(stmt, 4);
+                string est = (const char*)sqlite3_column_text(stmt, 5);
+
+                string payloadPerfil;
                 if (tipo == "S") {
-                    double renda = sqlite3_column_double(stmt, 1);
-                    double gasto = sqlite3_column_double(stmt, 2);
-                    double score = sqlite3_column_double(stmt, 3);
-                    string cat = (const char*)sqlite3_column_text(stmt, 4);
-                    string est = (const char*)sqlite3_column_text(stmt, 5);
-                    
-                    dados = to_string(renda) + "," + to_string(gasto) + "," + 
-                            to_string(score) + "," + cat + "," + est;
-                } 
-                // Se for Detalhado, envia os 18 dados na ordem exata que o Python espera.
-                else {
-                    double renda = sqlite3_column_double(stmt, 1);
-                    double gasto = sqlite3_column_double(stmt, 2);
-                    double score = sqlite3_column_double(stmt, 3);
-                    string cat = (const char*)sqlite3_column_text(stmt, 4);
-                    string est = (const char*)sqlite3_column_text(stmt, 5);
-                    
+                    // Modo Simplificado: 5 campos principais
+                    payloadPerfil = to_string(renda) + "," + to_string(gasto) + "," +
+                                    to_string(score) + "," + cat + "," + est;
+                } else {
+                    // Modo Detalhado: todas as 19 features
                     double savings = sqlite3_column_double(stmt, 6);
                     double budget = sqlite3_column_double(stmt, 7);
                     string scenario = (const char*)sqlite3_column_text(stmt, 8);
@@ -213,17 +243,89 @@ string GerenciadorFinanceiro::obterDadosParaPrevisao(int id) {
                     double advice = sqlite3_column_double(stmt, 18);
                     int fraud = sqlite3_column_int(stmt, 19);
 
-                    dados = to_string(renda) + "," + to_string(gasto) + "," + to_string(score) + "," +
-                            cat + "," + est + "," + to_string(savings) + "," + to_string(budget) + "," +
-                            scenario + "," + to_string(dirt) + "," + to_string(loan) + "," +
-                            to_string(invest) + "," + to_string(subs) + "," + to_string(fund) + "," +
-                            to_string(trans) + "," + inc_type + "," + to_string(rent) + "," +
-                            flow + "," + to_string(advice) + "," + to_string(fraud);
+                    payloadPerfil = to_string(renda) + "," + to_string(gasto) + "," + to_string(score) + "," +
+                                    cat + "," + est + "," + to_string(savings) + "," + to_string(budget) + "," +
+                                    scenario + "," + to_string(dirt) + "," + to_string(loan) + "," +
+                                    to_string(invest) + "," + to_string(subs) + "," + to_string(fund) + "," +
+                                    to_string(trans) + "," + inc_type + "," + to_string(rent) + "," +
+                                    flow + "," + to_string(advice) + "," + to_string(fraud);
                 }
+
+                string historico = obterHistoricoGastos(db);
+                dados = payloadPerfil + "|" + historico;
             }
         }
-        sqlite3_finalize(stmt);
+        if (stmt != NULL) {
+            sqlite3_finalize(stmt);
+        }
     }
-    sqlite3_close(db);
+
+    if (db != NULL) {
+        sqlite3_close(db);
+    }
     return dados;
+}
+
+// ------------------------------------------------------------
+// chamarPython: importa o modulo motor_preditivo.py, invoca a
+// funcao especificada passando a string de parametros e
+// retorna o texto formatado produzido pelo Python.
+// ------------------------------------------------------------
+string GerenciadorFinanceiro::chamarPython(string nomeFuncaoPython, string parametro) {
+    PyObject* sysPath = PySys_GetObject("path");
+    PyObject* pDirAtual = PyUnicode_FromString(".");
+    PyList_Append(sysPath, pDirAtual);
+    Py_DECREF(pDirAtual);
+
+    #ifdef _WIN32
+        PyObject* pWinPkg = PyUnicode_FromString("C:/msys64/ucrt64/lib/python3.10/site-packages");
+        PyList_Append(sysPath, pWinPkg);
+        Py_DECREF(pWinPkg);
+    #endif
+
+    PyObject* pName = PyUnicode_DecodeFSDefault("motor_preditivo");
+    PyObject* pModule = PyImport_Import(pName);
+    Py_DECREF(pName);
+
+    if (pModule == NULL) {
+        PyErr_Print();
+        return "Erro: Nao foi possivel importar motor_preditivo.py.";
+    }
+
+    PyObject* pFunc = PyObject_GetAttrString(pModule, nomeFuncaoPython.c_str());
+
+    if (pFunc != NULL && PyCallable_Check(pFunc)) {
+        PyObject* pArgs = PyTuple_Pack(1, PyUnicode_FromString(parametro.c_str()));
+        PyObject* pValue = PyObject_CallObject(pFunc, pArgs);
+        Py_DECREF(pArgs);
+
+        if (pValue != NULL) {
+            string resultado = PyUnicode_AsUTF8(pValue);
+            Py_DECREF(pValue);
+            Py_DECREF(pFunc);
+            Py_DECREF(pModule);
+            return resultado;
+        } else {
+            PyErr_Print();
+        }
+    }
+
+    Py_XDECREF(pFunc);
+    Py_DECREF(pModule);
+    return "Erro: Falha ao executar a funcao no modulo Python.";
+}
+
+// ------------------------------------------------------------
+// preverGastosPython: coordena a consulta ao SQLite e a
+// chamada ao motor preditivo em Python, exibindo o resultado.
+// ------------------------------------------------------------
+void GerenciadorFinanceiro::preverGastosPython(int id) {
+    string dados = obterDadosParaPrevisao(id);
+    if (dados.find("Erro:") == 0) {
+        cout << "\n  [!] " << dados << "\n";
+        return;
+    }
+
+    string resultado = chamarPython("processar_e_prever", dados);
+    cout << "\n" << resultado << "\n";
 }
