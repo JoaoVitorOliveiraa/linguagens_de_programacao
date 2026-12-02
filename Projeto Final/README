@@ -66,6 +66,7 @@ e, para o treinamento, matplotlib, seaborn e scipy).
     Linux (Debian/Ubuntu):
         sudo apt install g++ make pkg-config libsqlite3-dev python3-dev python3-venv
         make deps         (cria o .venv e instala o requirements.txt)
+        make modelo       (gera os .pkl)
         make
 
     O programa usa o .venv desta pasta automaticamente.
@@ -74,18 +75,19 @@ e, para o treinamento, matplotlib, seaborn e scipy).
         pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make \
                   mingw-w64-ucrt-x86_64-sqlite3 mingw-w64-ucrt-x86_64-python \
                   mingw-w64-ucrt-x86_64-python-numpy mingw-w64-ucrt-x86_64-python-pandas \
-                  mingw-w64-ucrt-x86_64-python-scikit-learn mingw-w64-ucrt-x86_64-python-joblib
+                  mingw-w64-ucrt-x86_64-python-scikit-learn mingw-w64-ucrt-x86_64-python-joblib \
+                  mingw-w64-ucrt-x86_64-python-matplotlib mingw-w64-ucrt-x86_64-python-seaborn \
+                  mingw-w64-ucrt-x86_64-python-scipy
+        mingw32-make modelo   (gera os .pkl)
         mingw32-make
 
-    No MSYS2 o scikit-learn vem do pacman e pode ter versão
-    diferente da 1.7.2. Se a previsão acusar erro ao carregar
-    os .pkl, gere-os de novo com:
-        mingw32-make modelo
-
-Os .pkl desta pasta foram gerados com o scikit-learn 1.7.2.
-Com outra versão, "make modelo" (ou "python
-treinamento_modelo.py") gera os .pkl de novo em poucos
-segundos, com os mesmos hiperparâmetros.
+Os arquivos .pkl (modelo e transformadores) não vêm no
+repositório: "make modelo" roda o treinamento_modelo.py com o
+dataset personal_finance_tracker_dataset.csv e salva os 6
+.pkl nesta pasta em poucos segundos. Durante o treinamento
+abre uma janela com histogramas; feche-a para continuar.
+Rode "make modelo" de novo sempre que trocar a versão do
+scikit-learn.
 
 ------------------------------------------------------------
 EXECUÇÃO
