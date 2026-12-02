@@ -12,6 +12,7 @@
 #include <vector>
 #include <cctype>
 #include <cstdlib>
+#include <sstream>
 #ifdef _WIN32
 #include <direct.h>              // _chdir
 #include <windows.h>             // Console em UTF-8 e com cores ANSI
@@ -77,17 +78,49 @@ void preparaConsole() {
 }
 
 // ------------------------------------------------------------
+// Funcao auxiliar escreveUtf8: escreve um texto UTF-8 na tela.
+// No console do Windows (PowerShell/cmd) usa WriteConsoleW, que
+// mostra os caracteres de bloco do titulo qualquer que seja a
+// pagina de codigo do terminal. Fora dele (MSYS2, Linux, saida
+// redirecionada), usa o cout normal.
+// ------------------------------------------------------------
+void escreveUtf8(const string &texto) {
+    #ifdef _WIN32
+        HANDLE saida = GetStdHandle(STD_OUTPUT_HANDLE);
+        DWORD modo = 0;
+        if (saida != INVALID_HANDLE_VALUE && GetConsoleMode(saida, &modo)) {
+            cout.flush();
+            int tamanho = MultiByteToWideChar(CP_UTF8, 0, texto.c_str(), (int) texto.size(), NULL, 0);
+            if (tamanho > 0) {
+                wstring largo(tamanho, L' ');
+                MultiByteToWideChar(CP_UTF8, 0, texto.c_str(), (int) texto.size(), &largo[0], tamanho);
+                DWORD escritos = 0;
+                WriteConsoleW(saida, largo.c_str(), (DWORD) largo.size(), &escritos, NULL);
+            }
+            return;
+        }
+    #endif
+    cout << texto;
+}
+// ------------------------------------------------------------
 // Funcao auxiliar exibeCabecalho: titulo em blocos, em azul,
 // mostrado uma vez ao iniciar o programa.
 // ------------------------------------------------------------
 void exibeCabecalho() {
-    cout << "\n";
-    cout << AZUL_TITULO << "  ███████╗██╗███████╗██████╗█████╗███╗   ███╗ █████╗    █████╗ ███╗   ██╗ █████╗ ██╗   ██╗███████╗█████╗  █████╗██╗███╗   ██╗ █████╗ ███╗   ██╗ █████╗█████╗██╗██████╗  █████╗ \n";
-    cout << AZUL_TITULO << "  ██╔════╝██║██╔════╝╚═██╔═╝██╔══╝████╗ ████║██╔══██╗  ██╔══██╗████╗  ██║██╔══██╗██║   ██║██╔════╝██╔══╝  ██╔══╝██║████╗  ██║██╔══██╗████╗  ██║██╔═══╝██╔══╝██║██╔══██╗██╔══██╗\n";
-    cout << AZUL_TITULO << "  ███████╗██║███████╗  ██║  ████╗ ██╔████╔██║███████║  ███████║██╔██╗ ██║███████║██║   ██║███████╗████╗   ████╗ ██║██╔██╗ ██║███████║██╔██╗ ██║██║    ████╗ ██║██████╔╝███████║\n";
-    cout << AZUL_TITULO << "  ╚════██║██║╚════██║  ██║  ██╔══╝██║╚██╔╝██║██╔══██║  ██╔══██║██║╚██╗██║██╔══██║██║   ██║╚════██║██╔══╝  ██╔══╝██║██║╚██╗██║██╔══██║██║╚██╗██║██║    ██╔══╝██║██╔══██╗██╔══██║\n";
-    cout << AZUL_TITULO << "  ███████║██║███████║  ██║  █████╗██║ ╚═╝ ██║██║  ██║  ██║  ██║██║ ╚████║██║  ██║█████╗██║███████║█████╗  ██║   ██║██║ ╚████║██║  ██║██║ ╚████║╚█████╗█████╗██║██║  ██║██║  ██║\n";
-    cout << AZUL_TITULO << "  ╚══════╝╚═╝╚══════╝  ╚═╝  ╚════╝╚═╝     ╚═╝╚═╝  ╚═╝  ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝╚════╝╚═╝╚══════╝╚════╝  ╚═╝   ╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚════╝╚════╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝\n\n" << RESET;
+    ostringstream banner;
+    // \033[?7l desliga a quebra automatica de linha enquanto o titulo
+    // (175 colunas) e escrito: num terminal mais estreito cada linha e
+    // cortada na borda, em vez de quebrar e desalinhar o desenho.
+    banner << "\033[?7l";
+    banner << "\n";
+    banner << AZUL_TITULO << "  ███████╗██╗███████╗██████╗█████╗███╗   ███╗ █████╗    █████╗ ███╗   ██╗ █████╗ ██╗   ██╗███████╗█████╗  █████╗██╗███╗   ██╗ █████╗ ███╗   ██╗ █████╗█████╗██╗██████╗  █████╗ \n";
+    banner << AZUL_TITULO << "  ██╔════╝██║██╔════╝╚═██╔═╝██╔══╝████╗ ████║██╔══██╗  ██╔══██╗████╗  ██║██╔══██╗██║   ██║██╔════╝██╔══╝  ██╔══╝██║████╗  ██║██╔══██╗████╗  ██║██╔═══╝██╔══╝██║██╔══██╗██╔══██╗\n";
+    banner << AZUL_TITULO << "  ███████╗██║███████╗  ██║  ████╗ ██╔████╔██║███████║  ███████║██╔██╗ ██║███████║██║   ██║███████╗████╗   ████╗ ██║██╔██╗ ██║███████║██╔██╗ ██║██║    ████╗ ██║██████╔╝███████║\n";
+    banner << AZUL_TITULO << "  ╚════██║██║╚════██║  ██║  ██╔══╝██║╚██╔╝██║██╔══██║  ██╔══██║██║╚██╗██║██╔══██║██║   ██║╚════██║██╔══╝  ██╔══╝██║██║╚██╗██║██╔══██║██║╚██╗██║██║    ██╔══╝██║██╔══██╗██╔══██║\n";
+    banner << AZUL_TITULO << "  ███████║██║███████║  ██║  █████╗██║ ╚═╝ ██║██║  ██║  ██║  ██║██║ ╚████║██║  ██║█████╗██║███████║█████╗  ██║   ██║██║ ╚████║██║  ██║██║ ╚████║╚█████╗█████╗██║██║  ██║██║  ██║\n";
+    banner << AZUL_TITULO << "  ╚══════╝╚═╝╚══════╝  ╚═╝  ╚════╝╚═╝     ╚═╝╚═╝  ╚═╝  ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝╚════╝╚═╝╚══════╝╚════╝  ╚═╝   ╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚════╝╚════╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝\n\n" << RESET;
+    banner << "\033[?7h";
+    escreveUtf8(banner.str());
 }
 
 // ------------------------------------------------------------
