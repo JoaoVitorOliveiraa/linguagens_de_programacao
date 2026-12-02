@@ -235,8 +235,7 @@ def prever(dados_str):
         if previsao_rl is not None:
             _, tendencia_rl = _texto_tendencia(previsao_rl - historico[-1])
             linha_rl = (
-                f"  Regressao Linear Simples : R$ {previsao_rl:.2f} "
-                f"(reta y = {coef_a:.2f}x + {coef_b:.2f}, n={len(historico)})\n"
+                f"  Regressao Linear Simples : R$ {previsao_rl:.2f}\n"
                 f"  Tendencia (Reg. Linear)  : {tendencia_rl}\n"
                 f"  Diferenca (ML - Reg.Lin) : R$ {previsao_ml - previsao_rl:+.2f}"
             )
@@ -251,7 +250,7 @@ def prever(dados_str):
         # =========================================================
         # RELATORIO
         # =========================================================
-        modo = "Simplificado (features estimadas)" if len(partes) == QTD_CAMPOS_SIMPLIFICADO else "Detalhado"
+        modo = "Simplificado" if len(partes) == QTD_CAMPOS_SIMPLIFICADO else "Detalhado"
         relatorio = (
             "  ======================================================================\n"
             "  COMPARATIVO PREDITIVO DE GASTOS (PYTHON + MACHINE LEARNING)\n"
