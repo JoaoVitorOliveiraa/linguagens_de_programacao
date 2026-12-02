@@ -80,6 +80,9 @@ e, para o treinamento, matplotlib, seaborn e scipy).
                   mingw-w64-ucrt-x86_64-python-scipy
         mingw32-make modelo   (gera os .pkl)
         mingw32-make
+    Depois de instalar, os mesmos comandos tambem funcionam no PowerShell
+    (dentro da pasta "Projeto Final"), desde que C:\msys64\ucrt64\bin
+    esteja no PATH.
 
 Os arquivos .pkl (modelo e transformadores) não vêm no
 repositório: "make modelo" roda o treinamento_modelo.py com o

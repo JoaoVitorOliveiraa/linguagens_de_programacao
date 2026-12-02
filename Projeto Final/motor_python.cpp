@@ -22,6 +22,19 @@ MotorPython::MotorPython(string modulo, string funcao)
         if (getenv("PYTHONHOME") == NULL) {
             _putenv(("PYTHONHOME=" + string(PYTHON_HOME)).c_str());
         }
+
+        // Coloca a pasta bin do Python (MSYS2) no inicio do PATH. Sem
+        // isso, DLLs de mesmo nome de outros programas que vem antes no
+        // PATH (ex.: libstdc++-6.dll do PostgreSQL) sao carregadas pelo
+        // numpy/scipy/scikit-learn e o Python fecha com erro 0xc0000374.
+        string pastaBin = string(PYTHON_HOME) + "\\bin";
+        for (size_t i = 0; i < pastaBin.size(); i++) {
+            if (pastaBin[i] == '/') pastaBin[i] = '\\';
+        }
+        const char *pathAtual = getenv("PATH");
+        string novoPath = "PATH=" + pastaBin + ";" +
+                          (pathAtual != NULL ? pathAtual : "");
+        _putenv(novoPath.c_str());
     #endif
 
     Py_Initialize();
