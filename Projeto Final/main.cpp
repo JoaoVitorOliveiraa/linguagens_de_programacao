@@ -134,9 +134,9 @@ void exibeCabecalho() {
 // ------------------------------------------------------------
 void exibeMenu() {
     cout << "\n";
-    cout << "  " << CIANO << ">" << RESET << "  " << CIANO << NEGRITO << "[ 1 ]" << RESET << CIANO << "  Cadastrar Perfil (Simplificado)" << RESET << "\n";
-    cout << "  " << CIANO << ">" << RESET << "  " << CIANO << NEGRITO << "[ 2 ]" << RESET << CIANO << "  Cadastrar Perfil (Detalhado)" << RESET << "\n";
-    cout << "  " << CIANO << ">" << RESET << "  " << CIANO << NEGRITO << "[ 3 ]" << RESET << CIANO << "  Listar Perfis Cadastrados" << RESET << "\n";
+    cout << "  " << ROXO << ">" << RESET << "  " << ROXO << NEGRITO << "[ 1 ]" << RESET << ROXO << "  Cadastrar Perfil (Simplificado)" << RESET << "\n";
+    cout << "  " << ROXO << ">" << RESET << "  " << ROXO << NEGRITO << "[ 2 ]" << RESET << ROXO << "  Cadastrar Perfil (Detalhado)" << RESET << "\n";
+    cout << "  " << LARANJA << ">" << RESET << "  " << LARANJA << NEGRITO << "[ 3 ]" << RESET << LARANJA << "  Listar Perfis Cadastrados" << RESET << "\n";
     cout << "  " << CIANO << ">" << RESET << "  " << CIANO << NEGRITO << "[ 4 ]" << RESET << CIANO << "  Excluir Perfil" << RESET << "\n";
     cout << "  " << VERDE << ">" << RESET << "  " << VERDE << NEGRITO << "[ 5 ]" << RESET << VERDE << "  Previsao e Comparacao (Python + ML)" << RESET << "\n";
     cout << "  " << VERMELHO << ">" << RESET << "  " << VERMELHO << NEGRITO << "[ 6 ]" << RESET << VERMELHO << "  Sair do Sistema" << RESET << "\n\n";
