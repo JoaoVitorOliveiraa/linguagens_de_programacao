@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include <cctype>
+#include <cstdlib>
 #ifdef _WIN32
 #include <direct.h>              // _chdir
 #include <windows.h>             // Console em UTF-8 e com cores ANSI
@@ -33,13 +34,22 @@ const string NOME_BANCO = "financas.db";
 
 const int OPCAO_SAIR = 6;
 
-// Valores aceitos pelo modelo (os mesmos do dataset).
+// Valores aceitos pelo modelo (os mesmos do dataset, em ingles).
+// Sao esses que vao para o banco e para o Python.
 const vector <string> CATEGORIAS = {"Rent", "Groceries", "Utilities", "Transportation", "Healthcare",
                                     "Insurance", "Education", "Entertainment", "Dining Out", "Investments"};
 const vector <string> NIVEIS_ESTRESSE = {"Low", "Medium", "High"};
 const vector <string> TIPOS_RENDA = {"Salary", "Freelance", "Mixed"};
 const vector <string> CENARIOS = {"normal", "inflation", "recession"};
 const vector <string> FLUXOS_CAIXA = {"Positive", "Negative", "Neutral"};
+
+// Traducoes mostradas na tela, na mesma ordem dos vetores acima.
+const vector <string> CATEGORIAS_PT = {"Aluguel", "Supermercado", "Contas Basicas", "Transporte", "Saude",
+                                       "Seguros", "Educacao", "Lazer", "Restaurantes", "Investimentos"};
+const vector <string> NIVEIS_ESTRESSE_PT = {"Baixo", "Medio", "Alto"};
+const vector <string> TIPOS_RENDA_PT = {"Salario", "Autonomo", "Mista"};
+const vector <string> CENARIOS_PT = {"Normal", "Inflacao", "Recessao"};
+const vector <string> FLUXOS_CAIXA_PT = {"Positivo", "Negativo", "Neutro"};
 
 // Paleta de cores (codigos ANSI de 256 cores).
 #define RESET       "\033[0m"
@@ -119,6 +129,12 @@ void vaiParaPastaDoPrograma(const char *caminhoExecutavel) {
 // que sobrou no buffer.
 // ------------------------------------------------------------
 void limparBuffer() {
+    // Fim da entrada (Ctrl+Z / Ctrl+D ou arquivo redirecionado acabou):
+    // encerra em vez de repetir a pergunta para sempre.
+    if (cin.eof()) {
+        cout << "\n" << RESET << endl;
+        exit(0);
+    }
     cin.clear();
     cin.ignore(1000, '\n');
 }
@@ -167,7 +183,13 @@ string lerMesAno(const string &mensagem) {
     while (true) {
         string texto;
         cout << CINZA_TEXTO << "  " << mensagem << RESET;
-        getline(cin, texto);
+        if (!getline(cin, texto)) {
+            limparBuffer();      // Fim da entrada: encerra.
+        }
+        // Remove espacos e o \r que sobra em entradas vindas do Windows.
+        while (!texto.empty() && isspace((unsigned char) texto[texto.length() - 1])) {
+            texto.erase(texto.length() - 1);
+        }
 
         size_t barra = texto.find('/');
         bool valido = (barra == 1 || barra == 2) && (texto.length() == barra + 5);
@@ -187,16 +209,32 @@ string lerMesAno(const string &mensagem) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar escolheOpcao: mostra as opcoes numeradas e
-// retorna a escolhida.
+// Funcao auxiliar escolheOpcao: mostra as opcoes numeradas com
+// os nomes em portugues (rotulos) e retorna o valor em ingles
+// correspondente (opcoes), que e o que o modelo entende.
 // ------------------------------------------------------------
-string escolheOpcao(const string &titulo, const vector <string> &opcoes) {
-    cout << CINZA_TEXTO << "  " << titulo << RESET << endl;
-    for (unsigned i = 0; i < opcoes.size(); i++) {
-        cout << CINZA_TEXTO << "    [" << (i + 1) << "] " << opcoes[i] << RESET << endl;
+string escolheOpcao(const string &titulo, const vector <string> &opcoes,
+                    const vector <string> &rotulos) {
+    cout << "\n" << CINZA_TEXTO << "  " << titulo << RESET << endl;
+    for (unsigned i = 0; i < rotulos.size(); i++) {
+        cout << CINZA_TEXTO << "    [" << setw(2) << right << (i + 1) << left << "] "
+             << rotulos[i] << RESET << endl;
     }
     int escolha = lerInteiro("Escolha: ", 1, (int) opcoes.size());
+    cout << endl;
     return opcoes[escolha - 1];
+}
+
+// ------------------------------------------------------------
+// Funcao auxiliar traduz: devolve o nome em portugues de um
+// valor em ingles (ou o proprio valor, se nao estiver na lista).
+// ------------------------------------------------------------
+string traduz(const string &valor, const vector <string> &opcoes,
+              const vector <string> &rotulos) {
+    for (unsigned i = 0; i < opcoes.size(); i++) {
+        if (opcoes[i] == valor) return rotulos[i];
+    }
+    return valor;
 }
 
 // ------------------------------------------------------------
@@ -207,13 +245,13 @@ PerfilFinanceiro lePerfilSimplificado() {
     PerfilFinanceiro perfil;
     perfil.setTipo('S');
 
-    cout << "\n  " << CIANO << "--- CADASTRO DE PERFIL (SIMPLIFICADO) ---" << RESET << endl;
-    perfil.setMesAno(lerMesAno("Mes/Ano de referencia (MM/AAAA): "));
-    perfil.setRenda(lerDouble("Renda mensal (R$): ", 0.0, 1e9));
-    perfil.setGastoTotal(lerDouble("Gasto total do mes (R$): ", 0.0, 1e9));
-    perfil.setScore(lerDouble("Score de credito (0 a 1000): ", 0.0, 1000.0));
-    perfil.setCategoria(escolheOpcao("Categoria principal de gasto:", CATEGORIAS));
-    perfil.setNivelEstresse(escolheOpcao("Nivel de estresse financeiro:", NIVEIS_ESTRESSE));
+    cout << "\n  " << CIANO << "--- CADASTRO DE PERFIL (SIMPLIFICADO) ---" << RESET << "\n" << endl;
+    perfil.setMesAno(lerMesAno("Mes/Ano de Referencia (MM/AAAA): "));
+    perfil.setRenda(lerDouble("Renda Mensal (R$): ", 0.0, 1e9));
+    perfil.setGastoTotal(lerDouble("Gasto Total do Mes (R$): ", 0.0, 1e9));
+    perfil.setScore(lerDouble("Score de Credito (0 a 1000): ", 0.0, 1000.0));
+    perfil.setCategoria(escolheOpcao("Categoria Principal de Gasto:", CATEGORIAS, CATEGORIAS_PT));
+    perfil.setNivelEstresse(escolheOpcao("Nivel de Estresse Financeiro:", NIVEIS_ESTRESSE, NIVEIS_ESTRESSE_PT));
     return perfil;
 }
 
@@ -225,33 +263,33 @@ PerfilFinanceiro lePerfilDetalhado() {
     PerfilFinanceiro perfil;
     perfil.setTipo('D');
 
-    cout << "\n  " << CIANO << "--- CADASTRO DE PERFIL (DETALHADO) ---" << RESET << endl;
-    perfil.setMesAno(lerMesAno("Mes/Ano de referencia (MM/AAAA): "));
+    cout << "\n  " << CIANO << "--- CADASTRO DE PERFIL (DETALHADO) ---" << RESET << "\n" << endl;
+    perfil.setMesAno(lerMesAno("Mes/Ano de Referencia (MM/AAAA): "));
 
-    cout << "\n  " << AZUL_TITULO << "[Bloco 1: Perfil do Cliente]" << RESET << endl;
-    perfil.setRenda(lerDouble("Renda mensal (R$): ", 0.0, 1e9));
-    perfil.setScore(lerDouble("Score de credito (0 a 1000): ", 0.0, 1000.0));
-    perfil.setTipoRenda(escolheOpcao("Tipo de renda:", TIPOS_RENDA));
-    perfil.setNivelEstresse(escolheOpcao("Nivel de estresse financeiro:", NIVEIS_ESTRESSE));
-    perfil.setCategoria(escolheOpcao("Categoria principal de gasto:", CATEGORIAS));
+    cout << "\n  " << AZUL_TITULO << "[Bloco 1: Perfil do Cliente]" << RESET << "\n" << endl;
+    perfil.setRenda(lerDouble("Renda Mensal (R$): ", 0.0, 1e9));
+    perfil.setScore(lerDouble("Score de Credito (0 a 1000): ", 0.0, 1000.0));
+    perfil.setTipoRenda(escolheOpcao("Tipo de Renda:", TIPOS_RENDA, TIPOS_RENDA_PT));
+    perfil.setNivelEstresse(escolheOpcao("Nivel de Estresse Financeiro:", NIVEIS_ESTRESSE, NIVEIS_ESTRESSE_PT));
+    perfil.setCategoria(escolheOpcao("Categoria Principal de Gasto:", CATEGORIAS, CATEGORIAS_PT));
 
-    cout << "\n  " << AZUL_TITULO << "[Bloco 2: Dividas e Custos Fixos]" << RESET << endl;
-    perfil.setGastoTotal(lerDouble("Gasto total do mes (R$): ", 0.0, 1e9));
-    perfil.setTaxaEndividamento(lerDouble("Taxa de endividamento (ex: 0.30 para 30%): ", 0.0, 1.0));
-    perfil.setPagamentoEmprestimo(lerDouble("Pagamento mensal de emprestimos (R$): ", 0.0, 1e9));
-    perfil.setAluguel(lerDouble("Aluguel ou financiamento imobiliario (R$): ", 0.0, 1e9));
+    cout << "\n  " << AZUL_TITULO << "[Bloco 2: Dividas e Custos Fixos]" << RESET << "\n" << endl;
+    perfil.setGastoTotal(lerDouble("Gasto Total do Mes (R$): ", 0.0, 1e9));
+    perfil.setTaxaEndividamento(lerDouble("Taxa de Endividamento (ex: 0.30 para 30%): ", 0.0, 1.0));
+    perfil.setPagamentoEmprestimo(lerDouble("Pagamento Mensal de Emprestimos (R$): ", 0.0, 1e9));
+    perfil.setAluguel(lerDouble("Aluguel ou Financiamento Imobiliario (R$): ", 0.0, 1e9));
 
-    cout << "\n  " << AZUL_TITULO << "[Bloco 3: Comportamento Financeiro]" << RESET << endl;
-    perfil.setValorInvestido(lerDouble("Valor investido no mes (R$): ", 0.0, 1e9));
-    perfil.setFundoEmergencia(lerDouble("Fundo de emergencia (R$): ", 0.0, 1e9));
-    perfil.setQtdAssinaturas(lerInteiro("Quantidade de assinaturas ativas: ", 0, 1000));
-    perfil.setQtdTransacoes(lerInteiro("Quantidade de transacoes no mes: ", 0, 100000));
-    perfil.setTaxaPoupanca(lerDouble("Taxa de poupanca (ex: 0.10 para 10%): ", 0.0, 1.0));
-    perfil.setMetaOrcamento(lerDouble("Meta de orcamento mensal (R$): ", 0.0, 1e9));
-    perfil.setCenarioEconomico(escolheOpcao("Cenario economico:", CENARIOS));
-    perfil.setFluxoCaixa(escolheOpcao("Status do fluxo de caixa:", FLUXOS_CAIXA));
-    perfil.setNotaAconselhamento(lerDouble("Nota de aconselhamento financeiro (0 a 100): ", 0.0, 100.0));
-    perfil.setFlagFraude(lerInteiro("Houve suspeita de fraude no mes? (0 - Nao | 1 - Sim): ", 0, 1));
+    cout << "\n  " << AZUL_TITULO << "[Bloco 3: Comportamento Financeiro]" << RESET << "\n" << endl;
+    perfil.setValorInvestido(lerDouble("Valor Investido no Mes (R$): ", 0.0, 1e9));
+    perfil.setFundoEmergencia(lerDouble("Fundo de Emergencia (R$): ", 0.0, 1e9));
+    perfil.setQtdAssinaturas(lerInteiro("Quantidade de Assinaturas Ativas: ", 0, 1000));
+    perfil.setQtdTransacoes(lerInteiro("Quantidade de Transacoes no Mes: ", 0, 100000));
+    perfil.setTaxaPoupanca(lerDouble("Taxa de Poupanca (ex: 0.10 para 10%): ", 0.0, 1.0));
+    perfil.setMetaOrcamento(lerDouble("Meta de Orcamento Mensal (R$): ", 0.0, 1e9));
+    perfil.setCenarioEconomico(escolheOpcao("Cenario Economico:", CENARIOS, CENARIOS_PT));
+    perfil.setFluxoCaixa(escolheOpcao("Status do Fluxo de Caixa:", FLUXOS_CAIXA, FLUXOS_CAIXA_PT));
+    perfil.setNotaAconselhamento(lerDouble("Nota de Aconselhamento Financeiro (0 a 100): ", 0.0, 100.0));
+    perfil.setFlagFraude(lerInteiro("Houve Suspeita de Fraude no Mes? (0 - Nao | 1 - Sim): ", 0, 1));
     return perfil;
 }
 
@@ -264,26 +302,26 @@ void imprimePerfis(const vector <PerfilFinanceiro> &perfis) {
         return;
     }
 
-    cout << "\n  " << CIANO << "--- LISTA DE PERFIS CADASTRADOS ---" << RESET << endl;
+    cout << "\n  " << CIANO << "--- LISTA DE PERFIS CADASTRADOS ---" << RESET << "\n" << endl;
     cout << NEGRITO << left
-         << setw(5) << "ID" << setw(9) << "Mes/Ano" << setw(6) << "Tipo"
+         << "  " << setw(5) << "ID" << setw(9) << "Mes/Ano" << setw(6) << "Tipo"
          << setw(13) << "Renda (R$)" << setw(13) << "Gasto (R$)" << setw(8) << "Score"
          << setw(16) << "Categoria" << "Estresse" << RESET << endl;
-    cout << string(78, '-') << endl;
+    cout << "  " << string(78, '-') << endl;
 
     cout << fixed << setprecision(2);
     for (unsigned i = 0; i < perfis.size(); i++) {
-        cout << setw(5) << perfis[i].getId()
+        cout << "  " << setw(5) << perfis[i].getId()
              << setw(9) << perfis[i].getMesAno()
              << setw(6) << perfis[i].getTipo()
              << setw(13) << perfis[i].getRenda()
              << setw(13) << perfis[i].getGastoTotal()
              << setw(8) << setprecision(0) << perfis[i].getScore() << setprecision(2)
-             << setw(16) << perfis[i].getCategoria()
-             << perfis[i].getNivelEstresse() << endl;
+             << setw(16) << traduz(perfis[i].getCategoria(), CATEGORIAS, CATEGORIAS_PT)
+             << traduz(perfis[i].getNivelEstresse(), NIVEIS_ESTRESSE, NIVEIS_ESTRESSE_PT) << endl;
     }
-    cout << string(78, '-') << endl;
-    cout << CINZA_TEXTO << "Tipo: S = simplificado | D = detalhado" << RESET << endl;
+    cout << "  " << string(78, '-') << endl;
+    cout << CINZA_TEXTO << "  Tipo: S = Simplificado | D = Detalhado" << RESET << endl;
 }
 
 int main(int argc, char *argv[]) {
@@ -300,7 +338,7 @@ int main(int argc, char *argv[]) {
     // Menu repete ate a opcao Sair.
     do {
         exibeMenu();
-        opcao = lerInteiro("Escolha uma opcao: ", 1, OPCAO_SAIR);
+        opcao = lerInteiro("Escolha uma Opcao: ", 1, OPCAO_SAIR);
 
         // -----------------------------------------------------
         // Opcoes 1 e 2: Cadastro
@@ -326,7 +364,7 @@ int main(int argc, char *argv[]) {
         // Opcao 4: Excluir perfil
         // -----------------------------------------------------
         else if (opcao == 4) {
-            int id = lerInteiro("ID do perfil a excluir: ", 1, 2147483647);
+            int id = lerInteiro("ID do Perfil a Excluir: ", 1, 2147483647);
 
             if (gerenciador.excluiPerfil(id)) {
                 cout << VERDE << "\n  [OK] Perfil " << id << " excluido com sucesso!" << RESET << endl;
@@ -339,7 +377,7 @@ int main(int argc, char *argv[]) {
         // Opcao 5: Previsao (Python)
         // -----------------------------------------------------
         else if (opcao == 5) {
-            int id = lerInteiro("ID do perfil para a previsao: ", 1, 2147483647);
+            int id = lerInteiro("ID do Perfil para a Previsao: ", 1, 2147483647);
             string dados;
 
             if (!gerenciador.buscaDadosPrevisao(id, dados)) {
