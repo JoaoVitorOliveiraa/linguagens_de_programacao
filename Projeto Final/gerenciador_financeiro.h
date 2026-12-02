@@ -41,6 +41,9 @@ private:
     // Cria a tabela perfis.
     bool criaTabela();
 
+    // Renumera os IDs como 1, 2, ..., N (sem buracos).
+    bool renumeraIds();
+
     // Gastos de todos os perfis em ordem de mes/ano.
     string montaHistoricoGastos();
 

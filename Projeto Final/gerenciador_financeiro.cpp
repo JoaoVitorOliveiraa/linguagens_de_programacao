@@ -41,6 +41,9 @@ GerenciadorFinanceiro::GerenciadorFinanceiro(string nome) : db(NULL), nomeBanco(
         sqlite3_close(db);
         exit(1);
     }
+
+    // Bancos antigos podem ter buracos nos IDs: arruma ao abrir.
+    renumeraIds();
 }
 
 // ------------------------------------------------------------
@@ -198,7 +201,69 @@ bool GerenciadorFinanceiro::excluiPerfil(int id) {
         removido = (sqlite3_step(stmt) == SQLITE_DONE) && (sqlite3_changes(db) > 0);
     }
     sqlite3_finalize(stmt);
+
+    // Os perfis seguintes descem uma posicao, preenchendo o ID apagado.
+    if (removido) {
+        renumeraIds();
+    }
     return removido;
+}
+
+// ------------------------------------------------------------
+// renumeraIds: deixa os IDs continuos (1, 2, ..., N), mantendo
+// a ordem atual, e acerta o contador do AUTOINCREMENT para que
+// o proximo cadastro receba N + 1. Tudo numa transacao: se algo
+// falhar, nada muda.
+// ------------------------------------------------------------
+bool GerenciadorFinanceiro::renumeraIds() {
+    // IDs atuais em ordem crescente.
+    vector <int> ids;
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(db, "SELECT id FROM perfis ORDER BY id;", -1, &stmt, NULL) == SQLITE_OK) {
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            ids.push_back(sqlite3_column_int(stmt, 0));
+        }
+    }
+    sqlite3_finalize(stmt);
+
+    // Ja estao continuos: nada a fazer.
+    bool continuo = true;
+    for (unsigned i = 0; i < ids.size(); i++) {
+        if (ids[i] != (int) i + 1) continuo = false;
+    }
+
+    if (sqlite3_exec(db, "BEGIN;", NULL, NULL, NULL) != SQLITE_OK) {
+        return false;
+    }
+    bool ok = true;
+
+    if (!continuo) {
+        // 1o passo: cada ID vira o novo numero, negativo (evita
+        // colisao com IDs que ainda nao foram trocados).
+        stmt = NULL;
+        ok = sqlite3_prepare_v2(db, "UPDATE perfis SET id = ? WHERE id = ?;", -1, &stmt, NULL) == SQLITE_OK;
+        for (unsigned i = 0; ok && i < ids.size(); i++) {
+            sqlite3_bind_int(stmt, 1, -((int) i + 1));
+            sqlite3_bind_int(stmt, 2, ids[i]);
+            ok = (sqlite3_step(stmt) == SQLITE_DONE);
+            sqlite3_reset(stmt);
+        }
+        sqlite3_finalize(stmt);
+
+        // 2o passo: volta para positivo.
+        if (ok) {
+            ok = sqlite3_exec(db, "UPDATE perfis SET id = -id WHERE id < 0;", NULL, NULL, NULL) == SQLITE_OK;
+        }
+    }
+
+    // Contador do AUTOINCREMENT = maior ID atual.
+    if (ok) {
+        ok = sqlite3_exec(db, "UPDATE sqlite_sequence SET seq = (SELECT COALESCE(MAX(id), 0) FROM perfis) "
+                              "WHERE name = 'perfis';", NULL, NULL, NULL) == SQLITE_OK;
+    }
+
+    sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", NULL, NULL, NULL);
+    return ok;
 }
 
 // ------------------------------------------------------------

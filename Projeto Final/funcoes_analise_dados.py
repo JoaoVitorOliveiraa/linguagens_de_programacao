@@ -26,6 +26,61 @@ def mostrar_grafico():
         plt.show()
 
 
+def mostrar_figura_rolavel(fig, titulo="Figura"):
+    """
+    Mostra uma figura alta no tamanho real, dentro de uma janela com barra
+    de rolagem vertical (e rolagem pela roda do mouse). Assim a figura não
+    é espremida para caber na altura da tela.
+
+    A figura deve ser criada com matplotlib.figure.Figure (e não com
+    plt.figure), para não abrir também uma janela do pyplot.
+    Sem backend de janela (ex.: 'agg'), a função não faz nada.
+    """
+    if plt.get_backend().lower() == 'agg':
+        return
+
+    import tkinter as tk
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+    janela = tk.Tk()
+    janela.title(titulo)
+
+    # Área rolável: um Canvas do Tk com uma barra de rolagem vertical.
+    area = tk.Canvas(janela, highlightthickness=0)
+    barra = tk.Scrollbar(janela, orient="vertical", command=area.yview)
+    area.configure(yscrollcommand=barra.set)
+    barra.pack(side="right", fill="y")
+    area.pack(side="left", fill="both", expand=True)
+
+    quadro = tk.Frame(area)
+    area.create_window((0, 0), window=quadro, anchor="nw")
+
+    # Desenha a figura no tamanho definido em figsize.
+    canvas_fig = FigureCanvasTkAgg(fig, master=quadro)
+    fig.tight_layout(h_pad=2.0)
+    canvas_fig.draw()
+    widget = canvas_fig.get_tk_widget()
+    widget.pack()
+
+    # Ajusta a área de rolagem e o tamanho da janela à tela.
+    quadro.update_idletasks()
+    area.configure(scrollregion=area.bbox("all"))
+    largura = widget.winfo_reqwidth() + barra.winfo_reqwidth()
+    altura = min(widget.winfo_reqheight(), janela.winfo_screenheight() - 120)
+    janela.geometry(f"{largura}x{altura}+20+20")
+
+    # Roda do mouse rola a figura (Windows/Mac: <MouseWheel>; Linux: botões 4/5).
+    janela.bind_all("<MouseWheel>",
+                    lambda e: area.yview_scroll(int(-e.delta / 120) or (-1 if e.delta > 0 else 1), "units"))
+    janela.bind_all("<Button-4>", lambda e: area.yview_scroll(-1, "units"))
+    janela.bind_all("<Button-5>", lambda e: area.yview_scroll(1, "units"))
+
+    # Fechar a janela encerra o laço e o treinamento continua.
+    janela.protocol("WM_DELETE_WINDOW", janela.quit)
+    janela.mainloop()
+    janela.destroy()
+
+
 def show_correlations(data, target, columns=False):
     """
     Exibe coeficientes de Pearson e Kendall Tau com p-values
@@ -105,17 +160,20 @@ def exibir_histogramas(df, bins=30, n_colunas_grade=3, colunas=None):
 
     n_colunas_plotadas = len(colunas)
     n_linhas_grade = int(np.ceil(n_colunas_plotadas / n_colunas_grade))
-    plt.figure(figsize=(6 * n_colunas_grade, 4 * n_linhas_grade))
+
+    # Figure (e não plt.figure): a figura é exibida no tamanho real numa
+    # janela com rolagem, em vez de ser espremida na altura da tela.
+    from matplotlib.figure import Figure
+    fig = Figure(figsize=(6 * n_colunas_grade, 4 * n_linhas_grade), dpi=90)
 
     for i, coluna in enumerate(colunas):
-        ax = plt.subplot(n_linhas_grade, n_colunas_grade, i + 1)
+        ax = fig.add_subplot(n_linhas_grade, n_colunas_grade, i + 1)
         ax.hist(df[coluna].dropna(), bins=bins, color='skyblue', edgecolor='black')
         ax.set_title(coluna)
         ax.set_xlabel("Valor")
         ax.set_ylabel("Frequência")
 
-    plt.tight_layout()
-    mostrar_grafico()
+    mostrar_figura_rolavel(fig, titulo="Histogramas das variáveis")
 
 
 def aplicar_pca(X_train, X_test, n_componentes=0.95):
