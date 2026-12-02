@@ -1,15 +1,13 @@
 // ============================================================
 // Arquivo: gerenciador_financeiro.cpp
-// Descricao: Implementacao das operacoes da classe
-//            GerenciadorFinanceiro no banco SQLite. Todas as
-//            consultas com valores do usuario usam prepared
-//            statements (sqlite3_prepare_v2 + sqlite3_bind_*).
+// Descricao: Implementacao da classe GerenciadorFinanceiro.
+//            As consultas usam sqlite3_prepare_v2 e bind.
 // ============================================================
 
 #include <cstdlib>
 #include "gerenciador_financeiro.h"
 
-// Colunas na mesma ordem usada no INSERT e lidas por lePerfil.
+// Colunas na ordem lida por lePerfil.
 static const string COLUNAS_PERFIL =
     "id, mes_ano, tipo, renda, score, tipo_renda, nivel_estresse, categoria, "
     "gasto_total, taxa_endividamento, pagamento_emprestimo, aluguel, "
@@ -18,8 +16,8 @@ static const string COLUNAS_PERFIL =
     "nota_aconselhamento, flag_fraude";
 
 // ------------------------------------------------------------
-// Funcao auxiliar textoColuna: le uma coluna TEXT com seguranca,
-// devolvendo "" quando o valor armazenado for NULL.
+// Funcao auxiliar textoColuna: le uma coluna de texto
+// (retorna "" se for NULL).
 // ------------------------------------------------------------
 static string textoColuna(sqlite3_stmt *stmt, int coluna) {
     const unsigned char *texto = sqlite3_column_text(stmt, coluna);
@@ -27,8 +25,8 @@ static string textoColuna(sqlite3_stmt *stmt, int coluna) {
 }
 
 // ------------------------------------------------------------
-// Construtor: abre o banco e garante a existencia da tabela.
-// Sem banco o programa nao funciona, por isso encerra com erro.
+// Construtor: abre o banco e cria a tabela. Se falhar,
+// encerra o programa.
 // ------------------------------------------------------------
 GerenciadorFinanceiro::GerenciadorFinanceiro(string nome) : db(NULL), nomeBanco(nome) {
     if (sqlite3_open(nomeBanco.c_str(), &db) != SQLITE_OK) {
@@ -46,14 +44,14 @@ GerenciadorFinanceiro::GerenciadorFinanceiro(string nome) : db(NULL), nomeBanco(
 }
 
 // ------------------------------------------------------------
-// Destrutor: fecha a conexao aberta no construtor.
+// Destrutor: fecha o banco.
 // ------------------------------------------------------------
 GerenciadorFinanceiro::~GerenciadorFinanceiro() {
     sqlite3_close(db);
 }
 
 // ------------------------------------------------------------
-// criaTabela: mesma estrutura documentada em schema.sql.
+// criaTabela: mesma tabela do schema.sql.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::criaTabela() {
     string sql = "CREATE TABLE IF NOT EXISTS perfis ("
@@ -69,8 +67,7 @@ bool GerenciadorFinanceiro::criaTabela() {
 }
 
 // ------------------------------------------------------------
-// inserePerfil: insere um perfil usando bind de parametros.
-// Retorna true se a insercao foi concluida.
+// inserePerfil: insere o perfil no banco.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::inserePerfil(const PerfilFinanceiro &p) {
     string sql = "INSERT INTO perfis (mes_ano, tipo, renda, score, tipo_renda, nivel_estresse, "
@@ -118,8 +115,7 @@ bool GerenciadorFinanceiro::inserePerfil(const PerfilFinanceiro &p) {
 }
 
 // ------------------------------------------------------------
-// lePerfil: preenche um PerfilFinanceiro com a linha atual do
-// statement (colunas na ordem de COLUNAS_PERFIL).
+// lePerfil: cria um perfil com os dados da linha atual.
 // ------------------------------------------------------------
 PerfilFinanceiro GerenciadorFinanceiro::lePerfil(sqlite3_stmt *stmt) {
     PerfilFinanceiro p;
@@ -151,7 +147,7 @@ PerfilFinanceiro GerenciadorFinanceiro::lePerfil(sqlite3_stmt *stmt) {
 }
 
 // ------------------------------------------------------------
-// buscaPerfis: retorna todos os perfis em ordem de ID.
+// buscaPerfis: retorna todos os perfis por ordem de ID.
 // ------------------------------------------------------------
 vector <PerfilFinanceiro> GerenciadorFinanceiro::buscaPerfis() {
     vector <PerfilFinanceiro> perfis;
@@ -170,8 +166,7 @@ vector <PerfilFinanceiro> GerenciadorFinanceiro::buscaPerfis() {
 }
 
 // ------------------------------------------------------------
-// buscaPerfil: procura um perfil pelo ID. Se encontrar, copia
-// para o parametro de saida e retorna true.
+// buscaPerfil: procura o perfil pelo ID.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::buscaPerfil(int id, PerfilFinanceiro &perfil) {
     string sql = "SELECT " + COLUNAS_PERFIL + " FROM perfis WHERE id = ?;";
@@ -190,8 +185,8 @@ bool GerenciadorFinanceiro::buscaPerfil(int id, PerfilFinanceiro &perfil) {
 }
 
 // ------------------------------------------------------------
-// excluiPerfil: remove o perfil pelo ID e confere se alguma
-// linha foi realmente apagada.
+// excluiPerfil: remove o perfil pelo ID. Retorna false se
+// nenhuma linha foi apagada.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::excluiPerfil(int id) {
     string sql = "DELETE FROM perfis WHERE id = ?;";
@@ -207,9 +202,8 @@ bool GerenciadorFinanceiro::excluiPerfil(int id) {
 }
 
 // ------------------------------------------------------------
-// montaHistoricoGastos: le o gasto total de todos os perfis em
-// ordem cronologica (ano e depois mes do campo MM/AAAA; empates
-// pelo ID) e separa os valores por ';' para a Regressao Linear.
+// montaHistoricoGastos: gastos de todos os perfis ordenados
+// por ano e mes, separados por ';' (usado na regressao).
 // ------------------------------------------------------------
 string GerenciadorFinanceiro::montaHistoricoGastos() {
     string historico = "";
@@ -229,8 +223,7 @@ string GerenciadorFinanceiro::montaHistoricoGastos() {
 }
 
 // ------------------------------------------------------------
-// buscaDadosPrevisao: monta a string completa enviada ao
-// Python: "<dados do perfil>|<historico de gastos>".
+// buscaDadosPrevisao: monta a string enviada ao Python.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::buscaDadosPrevisao(int id, string &dados) {
     PerfilFinanceiro perfil;

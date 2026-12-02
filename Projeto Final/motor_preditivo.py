@@ -1,23 +1,16 @@
 # ============================================================
 # Arquivo:   motor_preditivo.py
-# Descricao: Modulo externo em Python invocado pelo C++ via
-#            Python C API. Recebe os dados do perfil e o
-#            historico de gastos, estima variaveis faltantes
-#            no modo simplificado, calcula a Regressao Linear
-#            Simples (y = a*x + b) e executa o modelo de
-#            Machine Learning treinado (.pkl), retornando o
-#            comparativo completo ao gerenciador em C++.
+# Descricao: Modulo chamado pelo C++ (Python C API). Recebe
+#            os dados do perfil e o historico de gastos,
+#            calcula a Regressao Linear Simples (y = ax + b) e a
+#            previsao do modelo de ML e retorna o comparativo.
 #
-# Formato da string recebida do C++:
-#   "<features separadas por virgula>|<gasto1;gasto2;...;gastoN>"
-#   - Modo simplificado: 5 campos
-#       renda,gasto,score,categoria,estresse
-#   - Modo detalhado: 19 campos
-#       renda,gasto,score,categoria,estresse,savings_rate,budget_goal,
-#       cenario,endividamento,emprestimo,investimento,assinaturas,
-#       reserva,transacoes,tipo_renda,aluguel,fluxo_caixa,
-#       advice_score,fraud_flag
-#   - Historico: gastos mensais em ordem cronologica (pode ser vazio).
+# String recebida: "campos do perfil|gasto1;gasto2;..."
+#   Simplificado (5 campos): renda,gasto,score,categoria,estresse
+#   Detalhado (19 campos): os 5 acima, savings_rate, budget_goal,
+#   cenario, endividamento, emprestimo, investimento, assinaturas,
+#   reserva, transacoes, tipo_renda, aluguel, fluxo_caixa,
+#   advice_score, fraud_flag
 # ============================================================
 
 import os
@@ -26,17 +19,15 @@ import joblib
 import numpy as np
 import pandas as pd
 
-# Diretorio deste modulo: os arquivos .pkl sao procurados aqui, e nao no
-# diretorio de onde o executavel foi chamado.
+# Pasta deste arquivo (onde estao os .pkl).
 DIRETORIO_BASE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _caminho(nome_arquivo):
-    """Monta o caminho absoluto de um artefato salvo ao lado deste modulo."""
     return os.path.join(DIRETORIO_BASE, nome_arquivo)
 
 
-# Carrega o modelo e os transformadores serializados uma unica vez na importacao.
+# Carrega o modelo e os transformadores ao importar o modulo.
 try:
     MODELO = joblib.load(_caminho('melhor_modelo_otimizado.pkl'))
     ENCODER = joblib.load(_caminho('encoder.pkl'))
@@ -49,7 +40,7 @@ except FileNotFoundError as e:
     MODELO = None
     ERRO_CARREGAMENTO = (
         f"arquivo nao encontrado: {os.path.basename(str(e.filename))}. "
-        "Copie os .pkl reais para esta pasta ou rode 'python gerar_modelo_ficticio.py' para testes."
+        "Coloque os .pkl nesta pasta ou rode treinamento_modelo.py."
     )
 except Exception as e:
     MODELO = None
@@ -63,7 +54,7 @@ except Exception as e:
         f"(scikit-learn instalado: {versao_sklearn}; os .pkl foram salvos com o 1.2.2)"
     )
 
-# Colunas usadas no pre-processamento (mesma ordem do treinamento_modelo.py).
+# Colunas do pre-processamento (iguais ao treinamento_modelo.py).
 COLS_NOMINAIS = ['financial_scenario', 'income_type', 'category', 'cash_flow_status']
 COLS_ORDINAIS = ['financial_stress_level']
 COLS_CAUDA_LONGA = ['investment_amount', 'emergency_fund', 'rent_or_mortgage']
@@ -77,14 +68,10 @@ QTD_CAMPOS_SIMPLIFICADO = 5
 QTD_CAMPOS_DETALHADO = 19
 
 
+# Regressao Linear Simples (minimos quadrados): x = 1..n e o
+# mes e y o gasto. Retorna a previsao para x = n + 1, a e b.
+# Com menos de 2 meses retorna None.
 def calcular_regressao_linear(historico_gastos):
-    """
-    Calcula a previsao para o proximo periodo (x = n + 1) usando
-    Regressao Linear Simples por minimos quadrados: y = a * x + b,
-    em que x e o indice do mes (1, 2, ..., n) e y o gasto do mes.
-    Retorna (previsao, a, b), ou (None, 0.0, 0.0) se houver menos
-    de 2 pontos no historico.
-    """
     n = len(historico_gastos)
     if n < 2:
         return None, 0.0, 0.0
@@ -97,7 +84,6 @@ def calcular_regressao_linear(historico_gastos):
     soma_xy = np.sum(x * y)
     soma_x2 = np.sum(x * x)
 
-    # Com x = 1..n e n >= 2 o denominador e sempre positivo.
     denominador = n * soma_x2 - soma_x ** 2
 
     a = (n * soma_xy - soma_x * soma_y) / denominador
@@ -108,11 +94,9 @@ def calcular_regressao_linear(historico_gastos):
     return previsao_rl, float(a), float(b)
 
 
+# Modo simplificado: estima pela renda os dados que faltam
+# (ex: endividamento de 30%).
 def _estimar_perfil_simplificado(renda, score, categoria, estresse):
-    """
-    Modo simplificado: estima dinamicamente, a partir da renda, as
-    features que o analista nao informou (ex.: endividamento de 30%).
-    """
     return {
         'monthly_income': renda,
         'credit_score': score,
@@ -135,11 +119,9 @@ def _estimar_perfil_simplificado(renda, score, categoria, estresse):
     }
 
 
+# Monta o DataFrame com as features do modelo a partir dos
+# campos recebidos. Retorna o DataFrame e o gasto atual.
 def _montar_perfil(partes):
-    """
-    Converte os campos recebidos do C++ em um DataFrame de uma linha com
-    as 18 features do modelo. Retorna (DataFrame, gasto_atual).
-    """
     renda = float(partes[0])
     gasto_atual = float(partes[1])
     score = float(partes[2])
@@ -173,11 +155,9 @@ def _montar_perfil(partes):
     return pd.DataFrame([perfil]), gasto_atual
 
 
+# Confere se as categorias existem nos encoders. Retorna a
+# mensagem de erro ou None.
 def _validar_categorias(dados):
-    """
-    Confere se os valores textuais existem nos encoders treinados.
-    Retorna uma mensagem de erro ou None.
-    """
     for coluna, categorias in zip(COLS_NOMINAIS, ENCODER.categories_):
         valor = dados.at[0, coluna]
         if valor not in list(categorias):
@@ -190,8 +170,8 @@ def _validar_categorias(dados):
     return None
 
 
+# Aplica os transformadores e o modelo de ML.
 def _prever_ml(dados):
-    """Aplica o pipeline de pre-processamento do treinamento e o modelo .pkl."""
     enc_nom = ENCODER.transform(dados[COLS_NOMINAIS])
     df_nom = pd.DataFrame(enc_nom, columns=ENCODER.get_feature_names_out(COLS_NOMINAIS))
 
@@ -209,8 +189,8 @@ def _prever_ml(dados):
     return float(max(0.0, MODELO.predict(final_pca)[0]))
 
 
+# Retorna ALTA, QUEDA ou ESTAVEL conforme a diferenca.
 def _texto_tendencia(diferenca):
-    """Converte a diferenca entre previsao e gasto atual em ALTA/QUEDA/ESTAVEL."""
     if diferenca > 0.005:
         return "ALTA", f"ALTA (+ R$ {diferenca:.2f})"
     if diferenca < -0.005:
@@ -218,17 +198,14 @@ def _texto_tendencia(diferenca):
     return "ESTAVEL", "ESTAVEL (R$ 0.00)"
 
 
+# Funcao chamada pelo C++. Recebe a string com os dados e
+# retorna o relatorio. Erros voltam como texto "[ERRO] ...".
 def prever(dados_str):
-    """
-    Funcao principal chamada pelo C++ via Python C API.
-    Recebe a string formatada e devolve o relatorio comparativo.
-    Qualquer erro e devolvido como texto iniciado por "[ERRO]".
-    """
     if MODELO is None:
         return f"  [ERRO] Nao foi possivel carregar o modelo/transformadores. Detalhe: {ERRO_CARREGAMENTO}"
 
     try:
-        # Separa os dados do perfil selecionado da serie historica de gastos.
+        # Separa o perfil do historico.
         str_perfil, _, str_historico = dados_str.partition('|')
         partes = str_perfil.split(',')
 
@@ -243,13 +220,13 @@ def prever(dados_str):
             return f"  [ERRO] {erro}"
 
         # =========================================================
-        # 1) PREVISAO VIA MACHINE LEARNING (.pkl)
+        # PREVISAO DO MODELO DE ML
         # =========================================================
         previsao_ml = _prever_ml(dados)
         tendencia_curta, tendencia_ml = _texto_tendencia(previsao_ml - gasto_atual)
 
         # =========================================================
-        # 2) PREVISAO VIA REGRESSAO LINEAR SIMPLES (historico)
+        # PREVISAO DA REGRESSAO LINEAR SIMPLES
         # =========================================================
         historico = [float(v) for v in str_historico.split(';') if v.strip() != ""]
         previsao_rl, coef_a, coef_b = calcular_regressao_linear(historico)
@@ -271,7 +248,7 @@ def prever(dados_str):
             resumo_rl = "N/D"
 
         # =========================================================
-        # FORMATACAO DO RELATORIO COMPARATIVO
+        # RELATORIO
         # =========================================================
         modo = "Simplificado (features estimadas)" if len(partes) == QTD_CAMPOS_SIMPLIFICADO else "Detalhado"
         relatorio = (
@@ -285,7 +262,7 @@ def prever(dados_str):
             "  ----------------------------------------------------------------------\n"
             f"{linha_rl}\n"
             "  ----------------------------------------------------------------------\n"
-            f"  Resumo -> RL: {resumo_rl} | ML: {previsao_ml:.2f} | Tendencia: {tendencia_curta.capitalize()}\n"
+            f"  RL: {resumo_rl} | ML: {previsao_ml:.2f} | Tendencia: {tendencia_curta.capitalize()}\n"
             "  ======================================================================"
         )
         return relatorio
@@ -295,6 +272,3 @@ def prever(dados_str):
     except Exception as e:
         return f"  [ERRO] Falha durante a execucao da previsao: {type(e).__name__}: {e}"
 
-
-# Nome antigo mantido por compatibilidade.
-processar_e_prever = prever

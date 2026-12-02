@@ -1,8 +1,7 @@
 # ============================================================
 # Arquivo: Makefile
-# Descricao: Automatiza a compilacao do Sistema de Analise
-#            Financeira Empresarial, linkando a biblioteca do
-#            Python (Python C API) e a biblioteca do SQLite.
+# Descricao: Compila o Sistema de Analise Financeira, linkando
+#            as bibliotecas do Python e do SQLite.
 # Uso: make          -> compila tudo (Linux / Mac)
 #      mingw32-make  -> compila tudo (Windows / MSYS2)
 #      make run      -> compila e executa o programa
@@ -13,24 +12,22 @@
 CXX = g++
 CXXFLAGS = -Wall -std=c++11
 
-# Detecta o sistema operacional para definir os comandos, a extensao
-# do executavel e os caminhos do Python embutido.
+# Detecta o sistema operacional.
 ifeq ($(OS), Windows_NT)
     RM = del /Q
     EXE = programa.exe
-    # Python 3.10 do MSYS2 (UCRT64). Ajuste a versao se necessario.
+    # Python 3.10 do MSYS2 (ajuste a versao se precisar).
     PY_INC = -IC:/msys64/ucrt64/include/python3.10
     PY_LIB = -LC:/msys64/ucrt64/lib -lpython3.10
 else
     RM = rm -f
     EXE = programa
-    # O pacote "python3-embed" fornece o -lpython3.x necessario para
-    # embutir o interpretador (o pacote "python3" nao linka a biblioteca).
+    # python3-embed inclui o -lpython3.x.
     PY_INC = $(shell pkg-config --cflags python3-embed 2>/dev/null || pkg-config --cflags python3)
     PY_LIB = $(shell pkg-config --libs python3-embed 2>/dev/null || pkg-config --libs python3)
 endif
 
-# Bibliotecas linkadas: Python e SQLite.
+# Bibliotecas do Python e do SQLite.
 LIBS = $(PY_LIB) -lsqlite3
 
 # Lista dos arquivos objeto que serao gerados na compilacao.
@@ -55,7 +52,7 @@ perfil_financeiro.o: perfil_financeiro.cpp perfil_financeiro.h
 gerenciador_financeiro.o: gerenciador_financeiro.cpp gerenciador_financeiro.h perfil_financeiro.h
 	$(CXX) $(CXXFLAGS) -c gerenciador_financeiro.cpp
 
-# Compila motor_python.cpp (precisa dos cabecalhos do Python).
+# Compila motor_python.cpp.
 motor_python.o: motor_python.cpp motor_python.h python_exception.h
 	$(CXX) $(CXXFLAGS) $(PY_INC) -c motor_python.cpp
 
@@ -63,7 +60,7 @@ motor_python.o: motor_python.cpp motor_python.h python_exception.h
 python_exception.o: python_exception.cpp python_exception.h
 	$(CXX) $(CXXFLAGS) -c python_exception.cpp
 
-# Executa o programa (deve rodar nesta pasta, onde estao o .py e os .pkl).
+# Executa o programa.
 run: programa
 	./$(EXE)
 

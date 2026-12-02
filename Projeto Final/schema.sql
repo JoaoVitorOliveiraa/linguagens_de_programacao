@@ -1,23 +1,17 @@
 -- ============================================================
 -- Arquivo: schema.sql
--- Descricao: Estrutura da tabela "perfis" do Sistema de Analise
---            Financeira Empresarial (SQLite).
+-- Descricao: Tabela "perfis" do banco SQLite. O programa cria
+--            a mesma tabela ao abrir financas.db. Para criar
+--            manualmente: sqlite3 financas.db < schema.sql
 --
--- A mesma instrucao e executada automaticamente pelo construtor
--- da classe GerenciadorFinanceiro ao abrir "financas.db". Este
--- arquivo documenta a tabela e permite criar o banco manualmente:
---     sqlite3 financas.db < schema.sql
---
--- Modo simplificado (tipo = 'S'): o analista informa mes_ano,
--- renda, gasto_total, score, categoria e nivel_estresse. As
--- demais colunas ficam com valores padrao e as features que
--- faltam sao estimadas pelo Python (motor_preditivo.py).
--- Modo detalhado (tipo = 'D'): todas as colunas sao informadas.
+-- Simplificado (tipo 'S'): preenche mes_ano, renda, gasto_total,
+-- score, categoria e nivel_estresse. O resto fica com o padrao.
+-- Detalhado (tipo 'D'): preenche todas as colunas.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS perfis (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
-    mes_ano              TEXT NOT NULL,   -- MM/AAAA (ordena o historico da regressao)
+    mes_ano              TEXT NOT NULL,   -- MM/AAAA
     tipo                 TEXT NOT NULL,   -- 'S' = simplificado | 'D' = detalhado
 
     -- Bloco 1: Perfil do Cliente
@@ -28,7 +22,7 @@ CREATE TABLE IF NOT EXISTS perfis (
     categoria            TEXT,            -- Categoria principal de gasto (ex.: Rent)
 
     -- Bloco 2: Dividas e Custos Fixos
-    gasto_total          REAL,            -- Gasto total do mes (historico da RL)
+    gasto_total          REAL,            -- Gasto total do mes (R$)
     taxa_endividamento   REAL,            -- Divida / renda (0 a 1)
     pagamento_emprestimo REAL,            -- Parcela mensal de emprestimos (R$)
     aluguel              REAL,            -- Aluguel ou financiamento (R$)

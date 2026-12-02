@@ -1,10 +1,8 @@
 // ============================================================
 // Arquivo: python_exception.h
-// Descricao: Definicao da classe PythonException, derivada de
-//            exception, lancada pela classe MotorPython sempre
-//            que ocorre uma falha na Python C API (modulo nao
-//            encontrado, funcao inexistente, erro na execucao
-//            ou retorno com tipo inesperado).
+// Descricao: Definicao da classe PythonException, lancada
+//            pela classe MotorPython quando algo falha na
+//            chamada ao Python.
 // ============================================================
 
 #ifndef PYTHON_EXCEPTION_H       // Guarda de inclusao.
@@ -17,16 +15,15 @@ using namespace std;
 
 class PythonException : public exception {
 public:
-    // Construtor: recebe a mensagem que sera exibida ao usuario.
+    // Construtor: recebe a mensagem de erro.
     PythonException(string);
 
     virtual ~PythonException() throw();
 
-    // Retorna a mensagem de erro (mesma assinatura usada no Laboratorio 11).
     virtual const char * what() const throw();
 
 private:
-    string mensagem;             // Descricao completa do erro.
+    string mensagem;
 };
 
 #endif                           // Fim da guarda de inclusao.

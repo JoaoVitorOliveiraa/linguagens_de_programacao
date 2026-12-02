@@ -1,12 +1,8 @@
 // ============================================================
 // Arquivo: perfil_financeiro.h
-// Descricao: Definicao da classe PerfilFinanceiro, que encapsula
-//            os dados financeiros de um cliente em um mes de
-//            referencia. O perfil pode ser simplificado ('S'),
-//            com 5 dados principais, ou detalhado ('D'), com
-//            todas as 19 entradas usadas pelo modelo de ML.
-//            Os atributos sao privados e acessados por metodos
-//            get e set (os sets validam os valores recebidos).
+// Descricao: Definicao da classe PerfilFinanceiro, com os
+//            dados financeiros de um cliente em um mes. O perfil
+//            pode ser simplificado ('S') ou detalhado ('D').
 // ============================================================
 
 #ifndef PERFIL_FINANCEIRO_H      // Guarda de inclusao.
@@ -19,14 +15,14 @@ using namespace std;
 
 class PerfilFinanceiro {
 public:
-    // Construtor padrao: inicializa todos os atributos com valores validos.
+    // Construtor padrao.
     PerfilFinanceiro();
 
-    // Monta a string enviada ao Python (5 campos no modo simplificado ou
-    // 19 campos no detalhado), separados por virgula.
+    // Retorna os dados separados por virgula para o Python
+    // (5 campos no simplificado e 19 no detalhado).
     string getDadosFormatados() const;
 
-    // ---- Metodos get (constantes, pois nao alteram o objeto) ----
+    // Metodos get
     int getId() const;
     string getMesAno() const;
     char getTipo() const;
@@ -56,7 +52,7 @@ public:
     double getNotaAconselhamento() const;
     int getFlagFraude() const;
 
-    // ---- Metodos set (com validacao dos valores recebidos) ----
+    // Metodos set
     void setId(int);
     void setMesAno(string);
     void setTipo(char);
@@ -96,7 +92,7 @@ private:
     string categoria;            // Categoria principal de gasto.
 
     // Bloco 2: Dividas e Custos Fixos
-    double gastoTotal;           // Gasto total do mes (historico da regressao).
+    double gastoTotal;           // Gasto total do mes (R$).
     double taxaEndividamento;    // Divida / renda (0 a 1).
     double pagamentoEmprestimo;  // Parcela mensal de emprestimos (R$).
     double aluguel;              // Aluguel ou financiamento imobiliario (R$).
@@ -113,7 +109,7 @@ private:
     double notaAconselhamento;   // Nota de aconselhamento financeiro (0 a 100).
     int flagFraude;              // 1 se houve suspeita de fraude, 0 caso contrario.
 
-    // Metodo auxiliar: retorna o valor se nao for negativo, ou 0 com aviso.
+    // Retorna 0 (com aviso) se o valor for negativo.
     double verificaNaoNegativo(double, string) const;
 };
 

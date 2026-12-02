@@ -146,8 +146,8 @@ OBSERVAÇÕES E JUSTIFICATIVAS
         "<features separadas por vírgula>|<gastos separados por ;>"
       Exemplo (simplificado): "4500.0,3000.0,700.0,Rent,Low|2800;2950;3000"
       O modo detalhado envia 19 campos antes do "|". O Python
-      devolve o relatório como string, terminando com uma
-      linha de resumo: "RL: 3200.50 | ML: 3100.20 | Tendencia: Queda".
+      devolve o relatório como string, terminando com a linha
+      "RL: 3200.50 | ML: 3100.20 | Tendencia: Queda".
 
     - Regressão Linear Simples (y = ax + b):
       calculada no Python por mínimos quadrados sobre o gasto
@@ -161,26 +161,21 @@ OBSERVAÇÕES E JUSTIFICATIVAS
       PowerTransformer, StandardScaler e PCA) e o modelo
       melhor_modelo_otimizado.pkl prevê o gasto do mês.
 
-    - Tratamento de erros na Python C API:
-      módulo não encontrado, função inexistente, exceção
-      durante a execução e retorno que não seja string geram
-      uma PythonException com a mensagem do Python, exibida
-      no menu sem encerrar o programa. Todas as referências
-      (PyObject *) são liberadas com Py_DECREF.
+    - Erros na Python C API:
+      se o módulo ou a função não existirem, se o Python der
+      erro ou se o retorno não for string, o MotorPython lança
+      uma PythonException com a mensagem do Python. O menu
+      mostra a mensagem e continua. As referências (PyObject *)
+      são liberadas com Py_DECREF.
 
     - Categorias:
       o menu só oferece os valores que existem no dataset de
-      treino, para que nenhuma categoria seja ignorada pelos
-      encoders.
+      treino.
 
-    - Modelo fictício:
-      sem os .pkl reais, rode "python gerar_modelo_ficticio.py"
-      para criar um RandomForestRegressor treinado com dados
-      aleatórios e os 5 transformadores, apenas para testes.
-      O script não sobrescreve um modelo existente, a não ser
-      com a opção --sobrescrever. Para voltar ao modelo real,
-      rode treinamento_modelo.py (que salva os mesmos 6
-      arquivos) ou copie os .pkl reais para esta pasta.
+    - Troca do modelo:
+      treinamento_modelo.py gera os 6 arquivos .pkl (modelo e
+      transformadores). Para usar outro modelo, basta gerar os
+      .pkl de novo com os mesmos nomes; o C++ não muda.
 
 ------------------------------------------------------------
 ESTRUTURA DOS ARQUIVOS
@@ -192,7 +187,6 @@ ESTRUTURA DOS ARQUIVOS
     motor_python.h / .cpp        - Classe MotorPython (Python C API).
     python_exception.h / .cpp    - Classe PythonException.
     motor_preditivo.py           - Função prever(dados_str): RL + ML.
-    gerar_modelo_ficticio.py     - Gera um modelo fictício para testes.
     treinamento_modelo.py        - Treinamento e otimização dos modelos.
     funcoes_analise_dados.py     - Funções auxiliares do treinamento.
     sitecustomize.py             - Caminho dos pacotes do MSYS2 (Windows).

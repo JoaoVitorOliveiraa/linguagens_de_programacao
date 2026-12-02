@@ -1,11 +1,8 @@
 // ============================================================
 // Arquivo: gerenciador_financeiro.h
-// Descricao: Definicao da classe GerenciadorFinanceiro,
-//            responsavel pela persistencia dos perfis no banco
-//            SQLite (tabela "perfis"): insercao, listagem,
-//            busca e exclusao, alem da montagem da string de
-//            dados (perfil + historico de gastos) enviada ao
-//            motor preditivo em Python.
+// Descricao: Definicao da classe GerenciadorFinanceiro, que
+//            cuida da tabela "perfis" no SQLite (inserir,
+//            listar, buscar e excluir).
 // ============================================================
 
 #ifndef GERENCIADOR_FINANCEIRO_H // Guarda de inclusao.
@@ -21,33 +18,33 @@ using namespace std;
 
 class GerenciadorFinanceiro {
 public:
-    // Construtor: abre (ou cria) o arquivo do banco e a tabela "perfis".
+    // Construtor: abre o banco e cria a tabela se preciso.
     GerenciadorFinanceiro(string);
 
-    // Destrutor: fecha a conexao com o banco.
+    // Destrutor: fecha o banco.
     ~GerenciadorFinanceiro();
 
-    // Operacoes CRUD no SQLite.
+    // Operacoes no banco.
     bool inserePerfil(const PerfilFinanceiro &);
     vector <PerfilFinanceiro> buscaPerfis();
     bool buscaPerfil(int, PerfilFinanceiro &);
     bool excluiPerfil(int);
 
-    // Monta "<dados do perfil>|<gasto1;gasto2;...>" para o Python.
+    // Monta "dados do perfil|gasto1;gasto2;..." para o Python.
     // Retorna false se o ID nao existir.
     bool buscaDadosPrevisao(int, string &);
 
 private:
-    sqlite3 *db;                 // Conexao aberta com o banco.
+    sqlite3 *db;                 // Conexao com o banco.
     string nomeBanco;            // Nome do arquivo .db.
 
-    // Cria a tabela "perfis" caso ela ainda nao exista.
+    // Cria a tabela perfis.
     bool criaTabela();
 
-    // Le os gastos de todos os perfis em ordem cronologica (MM/AAAA).
+    // Gastos de todos os perfis em ordem de mes/ano.
     string montaHistoricoGastos();
 
-    // Converte a linha atual de um SELECT * em um PerfilFinanceiro.
+    // Le uma linha do SELECT e cria o perfil.
     PerfilFinanceiro lePerfil(sqlite3_stmt *);
 };
 

@@ -1,15 +1,13 @@
 // ============================================================
 // Arquivo: perfil_financeiro.cpp
-// Descricao: Implementacao do construtor, da montagem da string
-//            enviada ao Python e dos metodos get e set da
-//            classe PerfilFinanceiro.
+// Descricao: Implementacao da classe PerfilFinanceiro.
 // ============================================================
 
 #include "perfil_financeiro.h"
 
 // ------------------------------------------------------------
-// Construtor padrao: inicializa os atributos numericos com 0
-// e os textuais com categorias validas para o modelo de ML.
+// Construtor padrao: valores numericos em 0 e categorias
+// com valores aceitos pelo modelo.
 // ------------------------------------------------------------
 PerfilFinanceiro::PerfilFinanceiro()
     : id(-1), mesAno("01/2026"), tipo('S'),
@@ -20,18 +18,17 @@ PerfilFinanceiro::PerfilFinanceiro()
       notaAconselhamento(50.0), flagFraude(0) {}
 
 // ------------------------------------------------------------
-// getDadosFormatados: monta a string que sera passada em
-// memoria ao Python pela Python C API.
-//   Simplificado: renda,gasto,score,categoria,estresse
-//   Detalhado:    os 5 campos acima + os 14 campos restantes,
-//                 na ordem esperada por motor_preditivo.prever.
+// getDadosFormatados: monta a string enviada ao Python.
+// Simplificado: renda,gasto,score,categoria,estresse
+// Detalhado: os 5 campos acima e mais 14, na ordem lida
+// pelo motor_preditivo.py.
 // ------------------------------------------------------------
 string PerfilFinanceiro::getDadosFormatados() const {
     string dados = to_string(renda) + "," + to_string(gastoTotal) + "," +
                    to_string(score) + "," + categoria + "," + nivelEstresse;
 
     if (tipo == 'S') {
-        return dados;            // Modo simplificado: o Python estima o restante.
+        return dados;            // O Python estima o resto.
     }
 
     dados += "," + to_string(taxaPoupanca) + "," + to_string(metaOrcamento) + "," +
@@ -44,9 +41,8 @@ string PerfilFinanceiro::getDadosFormatados() const {
 }
 
 // ------------------------------------------------------------
-// verificaNaoNegativo: metodo auxiliar usado pelos sets. Caso
-// o valor seja negativo, exibe uma mensagem e usa 0 como
-// valor padrao.
+// verificaNaoNegativo: usado pelos sets. Valor negativo
+// vira 0 e aparece uma mensagem.
 // ------------------------------------------------------------
 double PerfilFinanceiro::verificaNaoNegativo(double valor, string campo) const {
     if (valor < 0.0) {
@@ -57,7 +53,7 @@ double PerfilFinanceiro::verificaNaoNegativo(double valor, string campo) const {
 }
 
 // ------------------------------------------------------------
-// Metodos get: retornam os valores dos atributos privados.
+// Metodos get
 // ------------------------------------------------------------
 int PerfilFinanceiro::getId() const { return id; }
 string PerfilFinanceiro::getMesAno() const { return mesAno; }
@@ -86,14 +82,13 @@ double PerfilFinanceiro::getNotaAconselhamento() const { return notaAconselhamen
 int PerfilFinanceiro::getFlagFraude() const { return flagFraude; }
 
 // ------------------------------------------------------------
-// Metodos set: atualizam os atributos privados. Valores fora
-// do intervalo valido sao substituidos por um valor padrao.
+// Metodos set: valores invalidos sao trocados pelo padrao.
 // ------------------------------------------------------------
 void PerfilFinanceiro::setId(int novoId) { id = novoId; }
 void PerfilFinanceiro::setMesAno(string novoMesAno) { mesAno = novoMesAno; }
 
 void PerfilFinanceiro::setTipo(char novoTipo) {
-    tipo = (novoTipo == 'D') ? 'D' : 'S';    // Qualquer valor diferente de 'D' vira 'S'.
+    tipo = (novoTipo == 'D') ? 'D' : 'S';
 }
 
 void PerfilFinanceiro::setRenda(double valor) { renda = verificaNaoNegativo(valor, "Renda"); }
@@ -140,5 +135,5 @@ void PerfilFinanceiro::setNotaAconselhamento(double valor) {
 }
 
 void PerfilFinanceiro::setFlagFraude(int valor) {
-    flagFraude = (valor == 1) ? 1 : 0;       // Apenas 0 ou 1 sao aceitos.
+    flagFraude = (valor == 1) ? 1 : 0;
 }

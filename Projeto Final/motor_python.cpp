@@ -1,25 +1,21 @@
 // ============================================================
 // Arquivo: motor_python.cpp
-// Descricao: Implementacao da classe MotorPython (Python C API).
-//            Toda referencia nova (PyObject *) e liberada com
-//            Py_DECREF/Py_XDECREF e toda falha do interpretador
-//            e convertida em PythonException.
+// Descricao: Implementacao da classe MotorPython.
 // ============================================================
 
-#include "motor_python.h"      // Inclui <Python.h> (deve vir antes dos cabecalhos padrao).
+#include "motor_python.h"      // Python.h vem primeiro.
 #include <iostream>
 #include <cstdlib>
 
 // ------------------------------------------------------------
-// Construtor: configura o ambiente (no Windows/MSYS2),
-// inicializa o interpretador e adiciona o diretorio atual ao
-// sys.path para que motor_preditivo.py seja encontrado.
+// Construtor: inicializa o Python e coloca a pasta atual no
+// sys.path para encontrar o motor_preditivo.py.
 // ------------------------------------------------------------
 MotorPython::MotorPython(string modulo, string funcao)
     : nomeModulo(modulo), nomeFuncao(funcao), modulo(NULL), funcao(NULL) {
 
     #ifdef _WIN32
-        // Caminhos do Python instalado pelo MSYS2 (UCRT64).
+        // Python do MSYS2.
         _putenv("PYTHONHOME=C:/msys64/ucrt64");
         _putenv("PYTHONPATH=C:/msys64/ucrt64/lib/python3.10;C:/msys64/ucrt64/lib/python3.10/site-packages");
     #endif
@@ -31,7 +27,7 @@ MotorPython::MotorPython(string modulo, string funcao)
         exit(1);
     }
 
-    // sys.path e uma referencia emprestada: nao deve receber Py_DECREF.
+    // sys.path e referencia emprestada (sem Py_DECREF).
     PyObject *sysPath = PySys_GetObject("path");
     PyObject *diretorio = PyUnicode_FromString(".");
     if (sysPath != NULL && diretorio != NULL) {
@@ -41,7 +37,7 @@ MotorPython::MotorPython(string modulo, string funcao)
 }
 
 // ------------------------------------------------------------
-// Destrutor: libera a funcao e o modulo e finaliza o Python.
+// Destrutor: libera as referencias e finaliza o Python.
 // ------------------------------------------------------------
 MotorPython::~MotorPython() {
     Py_XDECREF(funcao);
@@ -50,8 +46,8 @@ MotorPython::~MotorPython() {
 }
 
 // ------------------------------------------------------------
-// obtemErroPython: le a excecao pendente no interpretador,
-// converte para string do C++ e limpa o indicador de erro.
+// obtemErroPython: retorna o erro do Python como texto
+// ("Tipo: mensagem") e limpa o erro.
 // ------------------------------------------------------------
 string MotorPython::obtemErroPython() {
     if (!PyErr_Occurred()) {
@@ -59,7 +55,7 @@ string MotorPython::obtemErroPython() {
     }
 
     PyObject *tipo, *valor, *rastro;
-    PyErr_Fetch(&tipo, &valor, &rastro);         // Passa a posse das referencias para nos.
+    PyErr_Fetch(&tipo, &valor, &rastro);
     PyErr_NormalizeException(&tipo, &valor, &rastro);
 
     string texto = "erro desconhecido";
@@ -81,18 +77,17 @@ string MotorPython::obtemErroPython() {
     Py_XDECREF(tipo);
     Py_XDECREF(valor);
     Py_XDECREF(rastro);
-    PyErr_Clear();                               // Garante que nenhum erro fique pendente.
+    PyErr_Clear();
     return texto;
 }
 
 // ------------------------------------------------------------
-// carregaModulo: importa motor_preditivo.py e obtem a funcao
-// prever. E executado apenas uma vez (na primeira previsao),
-// pois o carregamento do scikit-learn e dos .pkl e demorado.
+// carregaModulo: importa o modulo e pega a funcao prever.
+// So roda na primeira previsao.
 // ------------------------------------------------------------
 void MotorPython::carregaModulo() {
     if (funcao != NULL) {
-        return;                                  // Ja carregado.
+        return;
     }
 
     modulo = PyImport_ImportModule(nomeModulo.c_str());
@@ -115,26 +110,24 @@ void MotorPython::carregaModulo() {
 }
 
 // ------------------------------------------------------------
-// prever: converte a string do C++ para str do Python, chama
-// prever(dados_str) e converte o retorno de volta para string.
+// prever: chama prever(dados_str) no Python e retorna o
+// texto devolvido.
 // ------------------------------------------------------------
 string MotorPython::prever(string dados) {
     carregaModulo();
 
-    // Conversao C++ -> Python.
+    // string (C++) para str (Python)
     PyObject *argumento = PyUnicode_FromString(dados.c_str());
     if (argumento == NULL) {
         throw PythonException("falha ao converter os dados do perfil (" + obtemErroPython() + ").");
     }
 
-    // A tupla recebe sua propria referencia ao argumento.
     PyObject *argumentos = PyTuple_Pack(1, argumento);
     Py_DECREF(argumento);
     if (argumentos == NULL) {
         throw PythonException("falha ao montar os argumentos (" + obtemErroPython() + ").");
     }
 
-    // Chamada da funcao Python.
     PyObject *retorno = PyObject_CallObject(funcao, argumentos);
     Py_DECREF(argumentos);
     if (retorno == NULL) {
@@ -142,7 +135,7 @@ string MotorPython::prever(string dados) {
                               obtemErroPython() + ").");
     }
 
-    // Conversao Python -> C++.
+    // str (Python) para string (C++)
     if (!PyUnicode_Check(retorno)) {
         Py_DECREF(retorno);
         throw PythonException(nomeFuncao + " deveria retornar uma string.");
@@ -153,7 +146,7 @@ string MotorPython::prever(string dados) {
         throw PythonException("falha ao converter o retorno (" + obtemErroPython() + ").");
     }
 
-    string resultado = texto;                    // Copia antes de liberar o objeto Python.
+    string resultado = texto;
     Py_DECREF(retorno);
     return resultado;
 }

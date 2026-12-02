@@ -1,14 +1,11 @@
 // ============================================================
 // Arquivo: main.cpp
-// Descricao: Programa principal do Sistema de Analise Financeira
-//            Empresarial. Exibe o menu interativo, valida as
-//            entradas do analista, usa a classe
-//            GerenciadorFinanceiro para o CRUD no SQLite e a
-//            classe MotorPython para a previsao em Python
-//            (Regressao Linear Simples x Machine Learning).
+// Descricao: Programa principal. Mostra o menu, le e valida
+//            as entradas, usa o GerenciadorFinanceiro para o
+//            banco e o MotorPython para a previsao.
 // ============================================================
 
-#include "motor_python.h"        // Inclui <Python.h> (deve vir antes dos cabecalhos padrao).
+#include "motor_python.h"        // Python.h vem primeiro.
 #include <iostream>
 #include <iomanip>
 #include <string>
@@ -25,13 +22,12 @@
 
 using namespace std;
 
-// Nome do arquivo do banco SQLite (criado na pasta do executavel).
+// Arquivo do banco SQLite.
 const string NOME_BANCO = "financas.db";
 
-// Opcao do menu que encerra o programa.
 const int OPCAO_SAIR = 6;
 
-// Valores categoricos aceitos pelo modelo (os mesmos do dataset de treino).
+// Valores aceitos pelo modelo (os mesmos do dataset).
 const vector <string> CATEGORIAS = {"Rent", "Groceries", "Utilities", "Transportation", "Healthcare",
                                     "Insurance", "Education", "Entertainment", "Dining Out", "Investments"};
 const vector <string> NIVEIS_ESTRESSE = {"Low", "Medium", "High"};
@@ -40,24 +36,24 @@ const vector <string> CENARIOS = {"normal", "inflation", "recession"};
 const vector <string> FLUXOS_CAIXA = {"Positive", "Negative", "Neutral"};
 
 // ------------------------------------------------------------
-// Funcao auxiliar limparBuffer: limpa o estado de erro do cin
-// e descarta caracteres pendentes no buffer ate o Enter.
+// Funcao auxiliar limparBuffer: limpa o erro do cin e o
+// que sobrou no buffer.
 // ------------------------------------------------------------
 void limparBuffer() {
-    cin.clear();                 // Reseta as flags de erro do fluxo cin.
-    cin.ignore(1000, '\n');      // Descarta ate 1000 caracteres ate a quebra de linha.
+    cin.clear();
+    cin.ignore(1000, '\n');
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lerInteiro: repete a leitura ate o usuario
-// digitar um inteiro dentro do intervalo [minimo, maximo].
+// Funcao auxiliar lerInteiro: le um inteiro entre minimo e
+// maximo, repetindo se a entrada for invalida.
 // ------------------------------------------------------------
 int lerInteiro(const string &mensagem, int minimo, int maximo) {
     int valor;
     while (true) {
         cout << mensagem;
         if (cin >> valor && valor >= minimo && valor <= maximo) {
-            cin.ignore(1000, '\n');  // Limpa o '\n' deixado no buffer.
+            cin.ignore(1000, '\n');
             return valor;
         }
         cout << "Entrada invalida! Digite um numero inteiro entre "
@@ -67,8 +63,8 @@ int lerInteiro(const string &mensagem, int minimo, int maximo) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lerDouble: repete a leitura ate o usuario
-// digitar um numero real dentro do intervalo [minimo, maximo].
+// Funcao auxiliar lerDouble: le um numero real entre minimo
+// e maximo, repetindo se a entrada for invalida.
 // ------------------------------------------------------------
 double lerDouble(const string &mensagem, double minimo, double maximo) {
     double valor;
@@ -85,9 +81,8 @@ double lerDouble(const string &mensagem, double minimo, double maximo) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lerMesAno: le o mes de referencia no formato
-// MM/AAAA (aceita M/AAAA) e devolve sempre como MM/AAAA, para
-// que o historico possa ser ordenado cronologicamente.
+// Funcao auxiliar lerMesAno: le a data como MM/AAAA (aceita
+// M/AAAA) e retorna sempre com dois digitos no mes.
 // ------------------------------------------------------------
 string lerMesAno(const string &mensagem) {
     while (true) {
@@ -113,9 +108,8 @@ string lerMesAno(const string &mensagem) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar escolheOpcao: mostra uma lista numerada e
-// retorna o texto da opcao escolhida. Assim o analista nao
-// digita categorias que o modelo de ML nao conhece.
+// Funcao auxiliar escolheOpcao: mostra as opcoes numeradas e
+// retorna a escolhida.
 // ------------------------------------------------------------
 string escolheOpcao(const string &titulo, const vector <string> &opcoes) {
     cout << titulo << endl;
@@ -127,8 +121,8 @@ string escolheOpcao(const string &titulo, const vector <string> &opcoes) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lePerfilSimplificado: le os 5 dados principais
-// (alem do mes/ano). As demais features sao estimadas no Python.
+// Funcao auxiliar lePerfilSimplificado: le mes/ano e os 5
+// dados principais.
 // ------------------------------------------------------------
 PerfilFinanceiro lePerfilSimplificado() {
     PerfilFinanceiro perfil;
@@ -145,9 +139,8 @@ PerfilFinanceiro lePerfilSimplificado() {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lePerfilDetalhado: le as 19 entradas do
-// modelo, divididas nos blocos de perfil, dividas e
-// comportamento financeiro.
+// Funcao auxiliar lePerfilDetalhado: le mes/ano e as 19
+// entradas, em tres blocos.
 // ------------------------------------------------------------
 PerfilFinanceiro lePerfilDetalhado() {
     PerfilFinanceiro perfil;
@@ -184,8 +177,7 @@ PerfilFinanceiro lePerfilDetalhado() {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar imprimePerfis: exibe os perfis em formato
-// tabular com setw para alinhar as colunas.
+// Funcao auxiliar imprimePerfis: mostra os perfis em tabela.
 // ------------------------------------------------------------
 void imprimePerfis(const vector <PerfilFinanceiro> &perfis) {
     if (perfis.empty()) {
@@ -215,11 +207,11 @@ void imprimePerfis(const vector <PerfilFinanceiro> &perfis) {
 }
 
 int main() {
-    GerenciadorFinanceiro gerenciador(NOME_BANCO);   // Abre o banco SQLite.
-    MotorPython motor;                               // Inicializa o interpretador Python.
-    int opcao;                                       // Opcao escolhida no menu.
+    GerenciadorFinanceiro gerenciador(NOME_BANCO);
+    MotorPython motor;
+    int opcao;
 
-    // Laco do-while: exibe o menu pelo menos uma vez e repete ate a opcao Sair.
+    // Menu repete ate a opcao Sair.
     do {
         cout << "\n========== MENU ANALISE FINANCEIRA ==========" << endl;
         cout << "1 - Cadastrar perfil (simplificado)" << endl;
@@ -232,7 +224,7 @@ int main() {
         opcao = lerInteiro("\nOpcao: ", 1, OPCAO_SAIR);
 
         // -----------------------------------------------------
-        // Opcoes 1 e 2: Cadastro simplificado ou detalhado
+        // Opcoes 1 e 2: Cadastro
         // -----------------------------------------------------
         if (opcao == 1 || opcao == 2) {
             PerfilFinanceiro perfil = (opcao == 1) ? lePerfilSimplificado() : lePerfilDetalhado();
@@ -245,14 +237,14 @@ int main() {
         }
 
         // -----------------------------------------------------
-        // Opcao 3: Listar perfis em formato tabular
+        // Opcao 3: Listar perfis
         // -----------------------------------------------------
         else if (opcao == 3) {
             imprimePerfis(gerenciador.buscaPerfis());
         }
 
         // -----------------------------------------------------
-        // Opcao 4: Excluir perfil pelo ID
+        // Opcao 4: Excluir perfil
         // -----------------------------------------------------
         else if (opcao == 4) {
             int id = lerInteiro("\nID do perfil a excluir: ", 1, 2147483647);
@@ -265,7 +257,7 @@ int main() {
         }
 
         // -----------------------------------------------------
-        // Opcao 5: Previsao via Python C API (RL x ML)
+        // Opcao 5: Previsao (Python)
         // -----------------------------------------------------
         else if (opcao == 5) {
             int id = lerInteiro("\nID do perfil para a previsao: ", 1, 2147483647);
@@ -288,5 +280,5 @@ int main() {
 
     cout << "\nEncerrando o programa.\n" << endl;
 
-    return 0;                    // Os destrutores fecham o banco e finalizam o Python.
+    return 0;
 }
