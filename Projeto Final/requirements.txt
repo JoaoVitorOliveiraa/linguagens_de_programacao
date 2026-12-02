@@ -1,0 +1,12 @@
+# Pacotes Python do projeto (pip install -r requirements.txt).
+# Os .pkl foram gerados com o scikit-learn 1.7.2. Com outra versao,
+# rode "python treinamento_modelo.py" para gerar os .pkl de novo.
+scikit-learn==1.7.2
+numpy>=2.0
+pandas>=2.0
+joblib>=1.3
+
+# Usados apenas pelo treinamento_modelo.py.
+matplotlib>=3.7
+seaborn>=0.13
+scipy>=1.10

@@ -1,33 +1,51 @@
-#ifndef GERENCIADOR_FINANCEIRO_H
+// ============================================================
+// Arquivo: gerenciador_financeiro.h
+// Descricao: Definicao da classe GerenciadorFinanceiro, que
+//            cuida da tabela "perfis" no SQLite (inserir,
+//            listar, buscar e excluir).
+// ============================================================
+
+#ifndef GERENCIADOR_FINANCEIRO_H // Guarda de inclusao.
 #define GERENCIADOR_FINANCEIRO_H
 
 #include <iostream>
 #include <string>
 #include <vector>
 #include <sqlite3.h>
-#include <Python.h>
 #include "perfil_financeiro.h"
 
 using namespace std;
 
 class GerenciadorFinanceiro {
 public:
-    GerenciadorFinanceiro(string nomeBanco);
+    // Construtor: abre o banco e cria a tabela se preciso.
+    GerenciadorFinanceiro(string);
 
-    // CRUD
-    void inserirPerfil(PerfilFinanceiro perfil);
-    vector<PerfilFinanceiro> buscarTodosPerfis();
-    void excluirPerfil(int id);
+    // Destrutor: fecha o banco.
+    ~GerenciadorFinanceiro();
 
-    // Integração Python
-    void preverGastosPython(int id);
+    // Operacoes no banco.
+    bool inserePerfil(const PerfilFinanceiro &);
+    vector <PerfilFinanceiro> buscaPerfis();
+    bool buscaPerfil(int, PerfilFinanceiro &);
+    bool excluiPerfil(int);
+
+    // Monta "dados do perfil|gasto1;gasto2;..." para o Python.
+    // Retorna false se o ID nao existir.
+    bool buscaDadosPrevisao(int, string &);
 
 private:
-    string nomeArquivoBanco;
-    
-    // Auxiliares
-    string obterDadosParaPrevisao(int id);
-    string chamarPython(string nomeFuncaoPython, string parametro);
+    sqlite3 *db;                 // Conexao com o banco.
+    string nomeBanco;            // Nome do arquivo .db.
+
+    // Cria a tabela perfis.
+    bool criaTabela();
+
+    // Gastos de todos os perfis em ordem de mes/ano.
+    string montaHistoricoGastos();
+
+    // Le uma linha do SELECT e cria o perfil.
+    PerfilFinanceiro lePerfil(sqlite3_stmt *);
 };
 
-#endif
+#endif                           // Fim da guarda de inclusao.

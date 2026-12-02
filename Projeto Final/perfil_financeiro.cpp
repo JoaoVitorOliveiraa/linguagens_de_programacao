@@ -1,64 +1,139 @@
+// ============================================================
+// Arquivo: perfil_financeiro.cpp
+// Descricao: Implementacao da classe PerfilFinanceiro.
+// ============================================================
+
 #include "perfil_financeiro.h"
 
-PerfilFinanceiro::PerfilFinanceiro() {
-    id = -1;
-    tipo = "";
-    
-    // Inicializando valores numéricos com 0
-    renda = 0.0;
-    score = 0.0;
-    gastoTotal = 0.0;
-    debt_to_income_ratio = 0.0;
-    loan_payment = 0.0;
-    rent_or_mortgage = 0.0;
-    investment_amount = 0.0;
-    emergency_fund = 0.0;
-    subscription_services = 0;
-    transaction_count = 0;
-    savings_rate = 0.0;
-    budget_goal = 0.0;
-    financial_advice_score = 50.0;
-    fraud_flag = 0;
-    
-    income_type = "Salary";
-    nivelEstresse = "Low";
-    categoriaPrincipal = "Rent";
-    financial_scenario = "normal";
-    cash_flow_status = "Positive";
+// ------------------------------------------------------------
+// Construtor padrao: valores numericos em 0 e categorias
+// com valores aceitos pelo modelo.
+// ------------------------------------------------------------
+PerfilFinanceiro::PerfilFinanceiro()
+    : id(-1), mesAno("01/2026"), tipo('S'),
+      renda(0.0), score(0.0), tipoRenda("Salary"), nivelEstresse("Low"), categoria("Rent"),
+      gastoTotal(0.0), taxaEndividamento(0.0), pagamentoEmprestimo(0.0), aluguel(0.0),
+      valorInvestido(0.0), fundoEmergencia(0.0), qtdAssinaturas(0), qtdTransacoes(0),
+      taxaPoupanca(0.0), metaOrcamento(0.0), cenarioEconomico("normal"), fluxoCaixa("Positive"),
+      notaAconselhamento(50.0), flagFraude(0) {}
+
+// ------------------------------------------------------------
+// getDadosFormatados: monta a string enviada ao Python.
+// Simplificado: renda,gasto,score,categoria,estresse
+// Detalhado: os 5 campos acima e mais 14, na ordem lida
+// pelo motor_preditivo.py.
+// ------------------------------------------------------------
+string PerfilFinanceiro::getDadosFormatados() const {
+    string dados = to_string(renda) + "," + to_string(gastoTotal) + "," +
+                   to_string(score) + "," + categoria + "," + nivelEstresse;
+
+    if (tipo == 'S') {
+        return dados;            // O Python estima o resto.
+    }
+
+    dados += "," + to_string(taxaPoupanca) + "," + to_string(metaOrcamento) + "," +
+             cenarioEconomico + "," + to_string(taxaEndividamento) + "," +
+             to_string(pagamentoEmprestimo) + "," + to_string(valorInvestido) + "," +
+             to_string(qtdAssinaturas) + "," + to_string(fundoEmergencia) + "," +
+             to_string(qtdTransacoes) + "," + tipoRenda + "," + to_string(aluguel) + "," +
+             fluxoCaixa + "," + to_string(notaAconselhamento) + "," + to_string(flagFraude);
+    return dados;
 }
 
-// =====================================================================
-// Métodos Getters
-// =====================================================================
-
-int PerfilFinanceiro::getId() const {
-    return id;
+// ------------------------------------------------------------
+// verificaNaoNegativo: usado pelos sets. Valor negativo
+// vira 0 e aparece uma mensagem.
+// ------------------------------------------------------------
+double PerfilFinanceiro::verificaNaoNegativo(double valor, string campo) const {
+    if (valor < 0.0) {
+        cout << "[ERRO] " << campo << " nao pode ser negativo. Usando 0." << endl;
+        return 0.0;
+    }
+    return valor;
 }
 
-string PerfilFinanceiro::getMesAno() const {
-    return mesAno;
+// ------------------------------------------------------------
+// Metodos get
+// ------------------------------------------------------------
+int PerfilFinanceiro::getId() const { return id; }
+string PerfilFinanceiro::getMesAno() const { return mesAno; }
+char PerfilFinanceiro::getTipo() const { return tipo; }
+
+double PerfilFinanceiro::getRenda() const { return renda; }
+double PerfilFinanceiro::getScore() const { return score; }
+string PerfilFinanceiro::getTipoRenda() const { return tipoRenda; }
+string PerfilFinanceiro::getNivelEstresse() const { return nivelEstresse; }
+string PerfilFinanceiro::getCategoria() const { return categoria; }
+
+double PerfilFinanceiro::getGastoTotal() const { return gastoTotal; }
+double PerfilFinanceiro::getTaxaEndividamento() const { return taxaEndividamento; }
+double PerfilFinanceiro::getPagamentoEmprestimo() const { return pagamentoEmprestimo; }
+double PerfilFinanceiro::getAluguel() const { return aluguel; }
+
+double PerfilFinanceiro::getValorInvestido() const { return valorInvestido; }
+double PerfilFinanceiro::getFundoEmergencia() const { return fundoEmergencia; }
+int PerfilFinanceiro::getQtdAssinaturas() const { return qtdAssinaturas; }
+int PerfilFinanceiro::getQtdTransacoes() const { return qtdTransacoes; }
+double PerfilFinanceiro::getTaxaPoupanca() const { return taxaPoupanca; }
+double PerfilFinanceiro::getMetaOrcamento() const { return metaOrcamento; }
+string PerfilFinanceiro::getCenarioEconomico() const { return cenarioEconomico; }
+string PerfilFinanceiro::getFluxoCaixa() const { return fluxoCaixa; }
+double PerfilFinanceiro::getNotaAconselhamento() const { return notaAconselhamento; }
+int PerfilFinanceiro::getFlagFraude() const { return flagFraude; }
+
+// ------------------------------------------------------------
+// Metodos set: valores invalidos sao trocados pelo padrao.
+// ------------------------------------------------------------
+void PerfilFinanceiro::setId(int novoId) { id = novoId; }
+void PerfilFinanceiro::setMesAno(string novoMesAno) { mesAno = novoMesAno; }
+
+void PerfilFinanceiro::setTipo(char novoTipo) {
+    tipo = (novoTipo == 'D') ? 'D' : 'S';
 }
 
-string PerfilFinanceiro::getTipo() const {
-    return tipo;
+void PerfilFinanceiro::setRenda(double valor) { renda = verificaNaoNegativo(valor, "Renda"); }
+
+void PerfilFinanceiro::setScore(double valor) {
+    if (valor < 0.0 || valor > 1000.0) {
+        cout << "[ERRO] Score deve estar entre 0 e 1000. Usando 0." << endl;
+        valor = 0.0;
+    }
+    score = valor;
 }
 
-double PerfilFinanceiro::getRenda() const {
-    return renda;
+void PerfilFinanceiro::setTipoRenda(string valor) { tipoRenda = valor; }
+void PerfilFinanceiro::setNivelEstresse(string valor) { nivelEstresse = valor; }
+void PerfilFinanceiro::setCategoria(string valor) { categoria = valor; }
+
+void PerfilFinanceiro::setGastoTotal(double valor) { gastoTotal = verificaNaoNegativo(valor, "Gasto total"); }
+void PerfilFinanceiro::setTaxaEndividamento(double valor) { taxaEndividamento = verificaNaoNegativo(valor, "Taxa de endividamento"); }
+void PerfilFinanceiro::setPagamentoEmprestimo(double valor) { pagamentoEmprestimo = verificaNaoNegativo(valor, "Pagamento de emprestimo"); }
+void PerfilFinanceiro::setAluguel(double valor) { aluguel = verificaNaoNegativo(valor, "Aluguel"); }
+
+void PerfilFinanceiro::setValorInvestido(double valor) { valorInvestido = verificaNaoNegativo(valor, "Valor investido"); }
+void PerfilFinanceiro::setFundoEmergencia(double valor) { fundoEmergencia = verificaNaoNegativo(valor, "Fundo de emergencia"); }
+
+void PerfilFinanceiro::setQtdAssinaturas(int valor) {
+    qtdAssinaturas = (int) verificaNaoNegativo(valor, "Quantidade de assinaturas");
 }
 
-double PerfilFinanceiro::getGastoTotal() const {
-    return gastoTotal;
+void PerfilFinanceiro::setQtdTransacoes(int valor) {
+    qtdTransacoes = (int) verificaNaoNegativo(valor, "Quantidade de transacoes");
 }
 
-double PerfilFinanceiro::getScore() const {
-    return score;
+void PerfilFinanceiro::setTaxaPoupanca(double valor) { taxaPoupanca = verificaNaoNegativo(valor, "Taxa de poupanca"); }
+void PerfilFinanceiro::setMetaOrcamento(double valor) { metaOrcamento = verificaNaoNegativo(valor, "Meta de orcamento"); }
+void PerfilFinanceiro::setCenarioEconomico(string valor) { cenarioEconomico = valor; }
+void PerfilFinanceiro::setFluxoCaixa(string valor) { fluxoCaixa = valor; }
+
+void PerfilFinanceiro::setNotaAconselhamento(double valor) {
+    if (valor < 0.0 || valor > 100.0) {
+        cout << "[ERRO] Nota de aconselhamento deve estar entre 0 e 100. Usando 50." << endl;
+        valor = 50.0;
+    }
+    notaAconselhamento = valor;
 }
 
-string PerfilFinanceiro::getCategoriaPrincipal() const {
-    return categoriaPrincipal;
-}
-
-string PerfilFinanceiro::getNivelEstresse() const {
-    return nivelEstresse;
+void PerfilFinanceiro::setFlagFraude(int valor) {
+    flagFraude = (valor == 1) ? 1 : 0;
 }

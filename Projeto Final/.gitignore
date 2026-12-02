@@ -1,0 +1,7 @@
+# Artefatos de compilacao e execucao
+*.o
+programa
+programa.exe
+financas.db
+__pycache__/
+.venv/
