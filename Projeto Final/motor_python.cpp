@@ -8,16 +8,20 @@
 #include <cstdlib>
 
 // ------------------------------------------------------------
-// Construtor: inicializa o Python e coloca a pasta atual no
-// sys.path para encontrar o motor_preditivo.py.
+// Construtor: inicializa o Python, coloca a pasta atual no
+// sys.path (motor_preditivo.py) e, se existir, o ambiente
+// virtual .venv da pasta (pacotes instalados pelo pip).
 // ------------------------------------------------------------
 MotorPython::MotorPython(string modulo, string funcao)
     : nomeModulo(modulo), nomeFuncao(funcao), modulo(NULL), funcao(NULL) {
 
-    #ifdef _WIN32
-        // Python do MSYS2.
-        _putenv("PYTHONHOME=C:/msys64/ucrt64");
-        _putenv("PYTHONPATH=C:/msys64/ucrt64/lib/python3.10;C:/msys64/ucrt64/lib/python3.10/site-packages");
+    #if defined(_WIN32) && defined(PYTHON_HOME)
+        // No Windows o Python embutido nao acha a propria instalacao
+        // sozinho. PYTHON_HOME vem do Makefile (sys.prefix do Python
+        // usado na compilacao). Se o usuario ja definiu, nao muda.
+        if (getenv("PYTHONHOME") == NULL) {
+            _putenv(("PYTHONHOME=" + string(PYTHON_HOME)).c_str());
+        }
     #endif
 
     Py_Initialize();
@@ -34,6 +38,16 @@ MotorPython::MotorPython(string modulo, string funcao)
         PyList_Insert(sysPath, 0, diretorio);
     }
     Py_XDECREF(diretorio);
+
+    // Pacotes do ambiente virtual .venv (Linux: lib/pythonX.Y, Windows: Lib),
+    // colocados antes dos pacotes do sistema.
+    PyRun_SimpleString(
+        "import glob, site, sys\n"
+        "for p in glob.glob('.venv/lib/python%d.%d/site-packages' % sys.version_info[:2])"
+        " + glob.glob('.venv/Lib/site-packages'):\n"
+        "    site.addsitedir(p)\n"
+        "    sys.path.remove(p)\n"
+        "    sys.path.insert(1, p)\n");
 }
 
 // ------------------------------------------------------------

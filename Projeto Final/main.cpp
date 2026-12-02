@@ -11,6 +11,11 @@
 #include <string>
 #include <vector>
 #include <cctype>
+#ifdef _WIN32
+#include <direct.h>              // _chdir
+#else
+#include <unistd.h>              // chdir
+#endif
 #include "gerenciador_financeiro.h"
 #include "perfil_financeiro.h"
 #include "python_exception.h"
@@ -34,6 +39,27 @@ const vector <string> NIVEIS_ESTRESSE = {"Low", "Medium", "High"};
 const vector <string> TIPOS_RENDA = {"Salary", "Freelance", "Mixed"};
 const vector <string> CENARIOS = {"normal", "inflation", "recession"};
 const vector <string> FLUXOS_CAIXA = {"Positive", "Negative", "Neutral"};
+
+// ------------------------------------------------------------
+// Funcao auxiliar vaiParaPastaDoPrograma: muda o diretorio atual
+// para a pasta do executavel (onde estao o .py, os .pkl e o
+// banco), para o programa funcionar chamado de qualquer pasta.
+// ------------------------------------------------------------
+void vaiParaPastaDoPrograma(const char *caminhoExecutavel) {
+    string caminho = caminhoExecutavel;
+    size_t barra = caminho.find_last_of("/\\");
+    if (barra == string::npos) {
+        return;                  // Ja esta na pasta do programa.
+    }
+    string pasta = caminho.substr(0, barra);
+    #ifdef _WIN32
+        _chdir(pasta.c_str());
+    #else
+        if (chdir(pasta.c_str()) != 0) {
+            cout << "[ERRO] Nao foi possivel acessar a pasta " << pasta << endl;
+        }
+    #endif
+}
 
 // ------------------------------------------------------------
 // Funcao auxiliar limparBuffer: limpa o erro do cin e o
@@ -206,7 +232,9 @@ void imprimePerfis(const vector <PerfilFinanceiro> &perfis) {
     cout << "Tipo: S = simplificado | D = detalhado" << endl;
 }
 
-int main() {
+int main(int argc, char *argv[]) {
+    if (argc > 0) vaiParaPastaDoPrograma(argv[0]);
+
     GerenciadorFinanceiro gerenciador(NOME_BANCO);
     MotorPython motor;
     int opcao;

@@ -4,3 +4,4 @@ programa
 programa.exe
 financas.db
 __pycache__/
+.venv/

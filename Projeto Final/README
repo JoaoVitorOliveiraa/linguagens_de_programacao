@@ -55,56 +55,53 @@ As classes em C++ são:
       tratada com try/catch no menu.
 
 ------------------------------------------------------------
-DEPENDÊNCIAS
+INSTALAÇÃO E COMPILAÇÃO
 ------------------------------------------------------------
 
-    - g++ com suporte a C++11.
-    - SQLite3 (biblioteca e cabeçalhos).
-    - Python 3 com cabeçalhos de desenvolvimento.
-    - Pacotes Python: numpy, pandas, joblib e scikit-learn 1.2.2.
-
-    Windows (MSYS2 UCRT64):
-        pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sqlite3 mingw-w64-ucrt-x86_64-python
-        pip install numpy pandas joblib scikit-learn==1.2.2
+Não há caminhos nem versões fixos: o Makefile descobre o
+Python instalado pelo python3-config. Os pacotes Python estão
+no requirements.txt (scikit-learn 1.7.2, numpy, pandas, joblib
+e, para o treinamento, matplotlib, seaborn e scipy).
 
     Linux (Debian/Ubuntu):
-        sudo apt install g++ make libsqlite3-dev python3-dev
-        pip install numpy pandas joblib scikit-learn==1.2.2
-
-Os arquivos .pkl foram salvos com o scikit-learn 1.2.2. O
-Random Forest não é carregado por versões a partir da 1.3;
-nesse caso, rode treinamento_modelo.py novamente.
-
-------------------------------------------------------------
-COMPILAÇÃO
-------------------------------------------------------------
-
-O comando de compilação varia conforme o sistema operacional:
-
-    Windows (MSYS2):
-        mingw32-make
-
-    Linux / Mac:
+        sudo apt install g++ make pkg-config libsqlite3-dev python3-dev python3-venv
+        make deps         (cria o .venv e instala o requirements.txt)
         make
 
-O Makefile detecta o sistema operacional. No Windows ele usa
-o Python 3.10 do MSYS2 (C:/msys64/ucrt64); se a sua versão
-for outra, ajuste PY_INC e PY_LIB no Makefile e os caminhos
-no construtor de MotorPython (motor_python.cpp). No Linux os
-caminhos são obtidos pelo pkg-config (python3-embed).
+    O programa usa o .venv desta pasta automaticamente.
+
+    Windows (MSYS2), no terminal "MSYS2 UCRT64":
+        pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make \
+                  mingw-w64-ucrt-x86_64-sqlite3 mingw-w64-ucrt-x86_64-python \
+                  mingw-w64-ucrt-x86_64-python-numpy mingw-w64-ucrt-x86_64-python-pandas \
+                  mingw-w64-ucrt-x86_64-python-scikit-learn mingw-w64-ucrt-x86_64-python-joblib
+        mingw32-make
+
+    No MSYS2 o scikit-learn vem do pacman e pode ter versão
+    diferente da 1.7.2. Se a previsão acusar erro ao carregar
+    os .pkl, gere-os de novo com:
+        mingw32-make modelo
+
+Os .pkl desta pasta foram gerados com o scikit-learn 1.7.2.
+Com outra versão, "make modelo" (ou "python
+treinamento_modelo.py") gera os .pkl de novo em poucos
+segundos, com os mesmos hiperparâmetros.
 
 ------------------------------------------------------------
 EXECUÇÃO
 ------------------------------------------------------------
 
-Execute SEMPRE de dentro desta pasta, pois o programa importa
-motor_preditivo.py e os arquivos .pkl a partir dela:
-
     Windows:
-        .\programa.exe
+        ./programa.exe    (no MSYS2) ou .\programa.exe (PowerShell)
 
     Linux / Mac:
         ./programa        (ou: make run)
+
+O programa pode ser chamado de qualquer pasta: ao iniciar ele
+passa a usar a pasta do executável, onde estão o
+motor_preditivo.py, os .pkl e o banco financas.db. No Windows,
+para rodar fora do terminal do MSYS2, a pasta
+C:\msys64\ucrt64\bin precisa estar no PATH.
 
 ------------------------------------------------------------
 LIMPEZA
@@ -189,7 +186,7 @@ ESTRUTURA DOS ARQUIVOS
     motor_preditivo.py           - Função prever(dados_str): RL + ML.
     treinamento_modelo.py        - Treinamento e otimização dos modelos.
     funcoes_analise_dados.py     - Funções auxiliares do treinamento.
-    sitecustomize.py             - Caminho dos pacotes do MSYS2 (Windows).
+    requirements.txt             - Pacotes Python (pip).
     *.pkl                        - Modelo e transformadores treinados.
     personal_finance_tracker_dataset.csv - Dataset de treino.
     schema.sql                   - Estrutura da tabela perfis.
