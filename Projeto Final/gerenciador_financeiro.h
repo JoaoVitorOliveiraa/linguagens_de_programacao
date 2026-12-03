@@ -41,8 +41,14 @@ private:
     // Cria a tabela perfis.
     bool criaTabela();
 
-    // Renumera os IDs como 1, 2, ..., N (sem buracos).
+    // Renumera os IDs como 1, 2, ..., N (sem buracos). Precisa
+    // de uma transacao aberta; arrumaIds abre uma e chama esta.
     bool renumeraIds();
+    void arrumaIds();
+
+    // Copia proibida: duas copias fechariam o mesmo banco.
+    GerenciadorFinanceiro(const GerenciadorFinanceiro &);
+    GerenciadorFinanceiro &operator=(const GerenciadorFinanceiro &);
 
     // Gastos de todos os perfis em ordem de mes/ano.
     string montaHistoricoGastos();
