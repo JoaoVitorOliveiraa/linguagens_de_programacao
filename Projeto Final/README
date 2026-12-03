@@ -84,15 +84,15 @@ e, para o treinamento, matplotlib, seaborn e scipy).
     (dentro da pasta "Projeto Final"), desde que C:\msys64\ucrt64\bin
     esteja no PATH.
 
-Os arquivos .pkl (modelo e transformadores) não vêm no
-repositório: "make modelo" roda o treinamento_modelo.py com o
-dataset personal_finance_tracker_dataset.csv e salva os 6
-.pkl nesta pasta em poucos segundos. Durante o treinamento
+Os 6 arquivos .pkl (modelo e transformadores) já vêm no
+repositório, gerados com o scikit-learn 1.2.2 do MSYS2. Com
+outra versão do scikit-learn (ex.: no Linux), gere-os de novo:
+"make modelo" roda o treinamento_modelo.py com o dataset
+personal_finance_tracker_dataset.csv e salva os 6 .pkl nesta
+pasta em poucos segundos. Durante o treinamento
 abrem janelas com os gráficos (histogramas e variância do
 PCA); feche cada uma para continuar. Para treinar sem abrir
 janelas: make modelo GRAFICOS=0
-Rode "make modelo" de novo sempre que trocar a versão do
-scikit-learn.
 
 ------------------------------------------------------------
 EXECUÇÃO

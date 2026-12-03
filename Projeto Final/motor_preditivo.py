@@ -51,7 +51,7 @@ except Exception as e:
         versao_sklearn = "nao instalado"
     ERRO_CARREGAMENTO = (
         f"{type(e).__name__}: {e} "
-        f"(scikit-learn instalado: {versao_sklearn}; os .pkl foram salvos com o 1.7.2). "
+        f"(scikit-learn instalado: {versao_sklearn}; os .pkl do repositorio foram salvos com o 1.2.2). "
         "Rode treinamento_modelo.py para gerar os .pkl com a sua versao."
     )
 
