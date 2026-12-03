@@ -1,5 +1,6 @@
 # Pacotes Python do projeto (pip install -r requirements.txt).
-# Os .pkl foram gerados com o scikit-learn 1.7.2. Com outra versao,
+# Os .pkl do repositorio foram gerados com o scikit-learn 1.2.2 (MSYS2).
+# Com outra versao (ex.: a 1.7.2 abaixo, no Linux),
 # rode "python treinamento_modelo.py" para gerar os .pkl de novo.
 scikit-learn==1.7.2
 numpy>=2.0

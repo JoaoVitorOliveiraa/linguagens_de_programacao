@@ -1,0 +1,794 @@
+% ============================================================
+% Arquivo: funcionamento_do_codigo.tex
+% Descricao: Explicacao detalhada do codigo do Projeto Final
+%            (Etapa 2). Compilar com pdflatex (duas vezes, para
+%            o sumario) ou pelo Overleaf.
+% ============================================================
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+
+% Codigo em linha.
+\newcommand{\cod}[1]{\texttt{#1}}
+
+% Estilo das listagens.
+\definecolor{fundo}{RGB}{246,246,246}
+\definecolor{comentario}{RGB}{90,120,90}
+\definecolor{palavra}{RGB}{30,60,150}
+\definecolor{textoStr}{RGB}{160,60,30}
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{fundo},
+    keywordstyle=\color{palavra}\bfseries,
+    commentstyle=\color{comentario}\itshape,
+    stringstyle=\color{textoStr},
+    frame=single,
+    rulecolor=\color{black!20},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    tabsize=4,
+    literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+             {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {â}{{\^a}}1 {ê}{{\^e}}1
+}
+
+\title{\textbf{Sistema de Análise Financeira Empresarial}\\[4pt]
+       \large Como o código funciona (Etapa 2)}
+\author{João Vitor dos Santos Oliveira \and Jimmy Ricardo Mo Ng\\[4pt]
+        \small Linguagens de Programação --- Prof. Miguel Campista --- 2026.2}
+\date{}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+% ============================================================
+\section{Visão geral}
+% ============================================================
+
+O sistema é um programa de terminal usado por um analista financeiro.
+Ele cadastra perfis financeiros de clientes (um perfil é a situação
+de um cliente em um mês), guarda esses perfis num banco SQLite e
+prevê o gasto do mês seguinte de duas formas, para comparação:
+
+\begin{itemize}
+    \item \textbf{Regressão Linear Simples} ($y = ax + b$), calculada
+          sobre o histórico de gastos cadastrado;
+    \item \textbf{Modelo de Machine Learning}, treinado com um
+          dataset público de 3.000 registros e salvo no arquivo
+          \cod{melhor\_modelo\_otimizado.pkl}.
+\end{itemize}
+
+O trabalho é dividido em três camadas, cada uma numa tecnologia:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Camada} & \textbf{Tecnologia} & \textbf{Responsabilidade} \\
+\midrule
+Gerenciador  & C++11  & Menu, leitura e validação das entradas, CRUD no banco e
+                         apresentação dos resultados. \\
+Persistência & SQLite & Tabela \cod{perfis} no arquivo \cod{financas.db}. \\
+Análise      & Python & Regressão Linear, estimativa das features que faltam e
+                         previsão do modelo \cod{.pkl}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+A regra central do enunciado é que o C++ conversa com o Python
+\textbf{pela Python C API} (\cod{\#include <Python.h>}): o
+interpretador Python roda dentro do próprio processo do programa C++.
+Não há arquivo intermediário, nem \cod{system()}, nem \cod{popen()}.
+O C++ passa uma \emph{string} para a função \cod{prever} do Python e
+recebe outra \emph{string} com o relatório.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    caixa/.style={draw, rounded corners, align=center, minimum width=3.3cm,
+                  minimum height=1.1cm, fill=#1!12},
+    seta/.style={-{Stealth[length=2.5mm]}, thick},
+    node distance=1.0cm and 1.6cm]
+\node[caixa=blue]   (main)  {\textbf{main.cpp}\\menu e validação};
+\node[caixa=teal, below left=of main]  (ger) {\textbf{GerenciadorFinanceiro}\\SQLite (CRUD)};
+\node[caixa=orange, below right=of main] (mot) {\textbf{MotorPython}\\Python C API};
+\node[caixa=gray, below=of ger] (db)  {\cod{financas.db}\\tabela \cod{perfis}};
+\node[caixa=green, below=of mot] (py)  {\cod{motor\_preditivo.py}\\\cod{prever(dados\_str)}};
+\node[caixa=green, below=of py]  (pkl) {6 arquivos \cod{.pkl}\\modelo + transformadores};
+\node[caixa=violet, left=1.2cm of main] (perf) {\textbf{PerfilFinanceiro}\\dados de 1 mês};
+
+\draw[seta] (main) -- (ger);
+\draw[seta] (main) -- (mot);
+\draw[seta] (ger) -- node[left]{\small prepare/bind/step} (db);
+\draw[seta] (mot) -- node[right]{\small str $\rightarrow$ str} (py);
+\draw[seta] (py) -- node[right]{\small joblib.load} (pkl);
+\draw[seta, dashed] (main) -- (perf);
+\end{tikzpicture}
+\caption{Arquitetura do sistema.}
+\end{figure}
+
+% ============================================================
+\section{Arquivos do projeto}
+% ============================================================
+
+Todos os arquivos ficam na pasta \cod{Projeto Final}.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Arquivo} & \textbf{Conteúdo} \\
+\midrule
+\cod{main.cpp} & Programa principal: menu, funções de leitura e validação, cores do terminal. \\
+\cod{perfil\_financeiro.h/.cpp} & Classe \cod{PerfilFinanceiro}: os dados de um perfil. \\
+\cod{gerenciador\_financeiro.h/.cpp} & Classe \cod{GerenciadorFinanceiro}: acesso ao SQLite. \\
+\cod{motor\_python.h/.cpp} & Classe \cod{MotorPython}: inicializa o Python e chama \cod{prever}. \\
+\cod{python\_exception.h/.cpp} & Classe \cod{PythonException}, derivada de \cod{std::exception}. \\
+\cod{motor\_preditivo.py} & Módulo Python importado pelo C++: Regressão Linear e ML. \\
+\cod{treinamento\_modelo.py} & Treina e compara 5 modelos e salva os \cod{.pkl}. \\
+\cod{funcoes\_analise\_dados.py} & Funções auxiliares do treino (gráficos, PCA, GridSearchCV). \\
+\cod{personal\_finance\_tracker\_dataset.csv} & Dataset de treino (3.000 linhas, 25 colunas). \\
+\cod{*.pkl} & Modelo treinado e os 5 transformadores do pré-processamento. \\
+\cod{banco\_perfis\_financeiros.sql} & Definição da tabela \cod{perfis} (documentação). \\
+\cod{requirements.txt} & Pacotes Python para instalar com \cod{pip}. \\
+\cod{Makefile} & Compilação no Windows (MSYS2) e no Linux. \\
+\cod{README} & Descrição do projeto, instalação e execução. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ============================================================
+\section{O programa em C++}
+% ============================================================
+
+O código C++ segue o padrão das listas de laboratório: cada classe tem
+um par \cod{.h}/\cod{.cpp}, os atributos são privados e acessados por
+métodos \cod{get}/\cod{set}, e os recursos (conexão com o banco,
+interpretador Python) são abertos no construtor e liberados no
+destrutor.
+
+\subsection{Classe \cod{PerfilFinanceiro}}
+
+Guarda os dados de um cliente em um mês de referência. Os atributos
+estão divididos nos mesmos três blocos usados no cadastro detalhado:
+
+\begin{itemize}
+    \item \textbf{Identificação:} \cod{id} (chave no banco),
+          \cod{mesAno} (texto \cod{MM/AAAA}) e \cod{tipo}
+          (\cod{'S'} = simplificado, \cod{'D'} = detalhado).
+    \item \textbf{Bloco 1 --- Perfil do Cliente:} renda, score de
+          crédito, tipo de renda, nível de estresse e categoria
+          principal de gasto.
+    \item \textbf{Bloco 2 --- Dívidas e Custos Fixos:} gasto total
+          do mês, taxa de endividamento, pagamento de empréstimos e
+          aluguel.
+    \item \textbf{Bloco 3 --- Comportamento Financeiro:} valor
+          investido, fundo de emergência, quantidade de assinaturas e
+          de transações, taxa de poupança, meta de orçamento, cenário
+          econômico, fluxo de caixa, nota de aconselhamento e
+          suspeita de fraude.
+\end{itemize}
+
+Os métodos \cod{set} validam o valor recebido. Valores monetários
+negativos viram 0 (com aviso, pela função privada
+\cod{verificaNaoNegativo}), o score precisa estar entre 0 e 1000 e a
+nota de aconselhamento entre 0 e 100. Essa é uma segunda barreira: o
+menu já não deixa digitar valores fora da faixa.
+
+O método mais importante é \cod{getDadosFormatados()}, que monta a
+string enviada ao Python:
+
+\begin{itemize}
+    \item Perfil simplificado: 5 campos,
+          \cod{renda,gasto,score,categoria,estresse}.
+    \item Perfil detalhado: os 5 campos acima e mais 14, na ordem que o
+          \cod{motor\_preditivo.py} espera.
+\end{itemize}
+
+\subsection{Classe \cod{GerenciadorFinanceiro}}
+
+Cuida de tudo o que envolve o SQLite.
+
+\paragraph{Construtor e destrutor.}
+O construtor abre o arquivo \cod{financas.db} com \cod{sqlite3\_open}
+(o arquivo é criado se não existir), cria a tabela com
+\cod{CREATE TABLE IF NOT EXISTS} e chama \cod{arrumaIds()} (seção
+\ref{sec:ids}). Se o banco não abrir, o programa mostra o erro e
+termina. O destrutor fecha a conexão com \cod{sqlite3\_close}.
+
+A classe tem o construtor de cópia e o \cod{operator=} declarados como
+privados. Se um objeto pudesse ser copiado, as duas cópias teriam o
+mesmo ponteiro \cod{db} e o banco seria fechado duas vezes.
+
+\paragraph{Prepared statements.}
+Toda consulta que recebe um valor do usuário usa o ciclo
+\cod{sqlite3\_prepare\_v2} $\rightarrow$ \cod{sqlite3\_bind\_*}
+$\rightarrow$ \cod{sqlite3\_step} $\rightarrow$
+\cod{sqlite3\_finalize}. O valor nunca é concatenado no texto do SQL,
+então não há risco de \emph{SQL injection}. Exemplo da busca por ID:
+
+\begin{lstlisting}[language=C++]
+string sql = "SELECT " + COLUNAS_PERFIL + " FROM perfis WHERE id = ?;";
+sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL);
+sqlite3_bind_int(stmt, 1, id);          // o ? recebe o id
+int rc = sqlite3_step(stmt);            // SQLITE_ROW: achou | SQLITE_DONE: nao existe
+...
+sqlite3_finalize(stmt);
+\end{lstlisting}
+
+\cod{COLUNAS\_PERFIL} é uma constante do próprio código com a lista
+de colunas, e não tem entrada do usuário.
+
+\paragraph{Métodos públicos.}
+\begin{itemize}
+    \item \cod{inserePerfil}: faz o \cod{INSERT} com 21 parâmetros.
+          Os campos do cadastro simplificado sempre recebem
+          \cod{bind}; os 14 campos que só existem no detalhado só
+          recebem \cod{bind} quando o tipo é \cod{'D'}. Parâmetro sem
+          \cod{bind} vira \cod{NULL} no SQLite. Assim, um perfil
+          simplificado não grava zeros que pareceriam dados reais.
+          Os retornos dos \cod{bind} são verificados antes do
+          \cod{step}.
+    \item \cod{buscaPerfis}: \cod{SELECT} de todos os perfis em ordem
+          de ID (usado na listagem).
+    \item \cod{buscaPerfil}: \cod{SELECT} de um perfil pelo ID.
+    \item \cod{excluiPerfil}: apaga pelo ID e renumera os IDs, tudo
+          numa transação.
+    \item \cod{buscaDadosPrevisao}: monta a string completa enviada ao
+          Python (seção \ref{sec:string}).
+\end{itemize}
+
+Os métodos privados \cod{lePerfil} (converte uma linha do
+\cod{SELECT} num objeto \cod{PerfilFinanceiro}) e
+\cod{montaHistoricoGastos} completam a classe. Em todos eles, uma
+falha do SQLite é mostrada com \cod{sqlite3\_errmsg} em vez de ser
+ignorada.
+
+\subsubsection{IDs contínuos}\label{sec:ids}
+
+O projeto pede que, ao excluir um perfil, os IDs fiquem contínuos
+(1, 2, \ldots, N), sem buracos. O método privado \cod{renumeraIds()}
+faz isso em quatro passos:
+
+\begin{enumerate}
+    \item Lê os IDs atuais em ordem crescente.
+    \item Se já estiverem contínuos, pula para o passo 4.
+    \item Troca cada ID pelo novo número, mas \textbf{negativo}
+          (\cod{UPDATE perfis SET id = ? WHERE id = ?}, com bind), e
+          depois inverte o sinal de todos
+          (\cod{UPDATE perfis SET id = -id WHERE id < 0}). O passo
+          intermediário negativo evita que um novo ID colida com um
+          ID antigo que ainda não foi trocado, o que violaria a chave
+          primária.
+    \item Atualiza a tabela interna \cod{sqlite\_sequence} (contador
+          do \cod{AUTOINCREMENT}) para o maior ID atual, para que o
+          próximo cadastro receba N + 1.
+\end{enumerate}
+
+\cod{excluiPerfil} executa \cod{BEGIN}, o \cod{DELETE} e
+\cod{renumeraIds}, e termina com \cod{COMMIT} se tudo deu certo ou
+\cod{ROLLBACK} se algo falhou. Ou as duas operações acontecem, ou
+nenhuma. O construtor faz o mesmo por meio de \cod{arrumaIds()}, para
+corrigir bancos antigos que já tinham buracos.
+
+\subsection{Classe \cod{MotorPython}}\label{sec:motor}
+
+É a ponte com o Python. Todo o uso da Python C API fica nesta classe.
+
+\paragraph{Construtor.}
+\begin{enumerate}
+    \item \textbf{Só no Windows:} define a variável \cod{PYTHONHOME}
+          com a pasta do Python do MSYS2 (o caminho vem do Makefile
+          pela macro \cod{PYTHON\_HOME}) e coloca a pasta \cod{bin}
+          desse Python no início do \cod{PATH}. Sem o
+          \cod{PYTHONHOME}, o Python embutido não encontra a própria
+          biblioteca padrão. Sem o ajuste do \cod{PATH}, DLLs de
+          outros programas com o mesmo nome (no nosso caso, as do
+          PostgreSQL) eram carregadas pelo numpy/scikit-learn e o
+          programa fechava com o erro \cod{0xc0000374}.
+    \item Chama \cod{Py\_Initialize()} e confere
+          \cod{Py\_IsInitialized()}.
+    \item Coloca a pasta atual (\cod{\textquotedbl{}.\textquotedbl{}}) no início do
+          \cod{sys.path}, para que o \cod{import motor\_preditivo}
+          encontre o arquivo.
+    \item Se existir um ambiente virtual \cod{.venv} na pasta
+          (instalação no Linux), adiciona os pacotes dele ao
+          \cod{sys.path}.
+\end{enumerate}
+
+\paragraph{Importação na primeira previsão.}
+O método privado \cod{carregaModulo()} só roda na primeira vez que
+uma previsão é pedida. Ele chama
+\cod{PyImport\_ImportModule(\textquotedbl{}motor\_preditivo\textquotedbl{})} e
+\cod{PyObject\_GetAttrString(modulo, \textquotedbl{}prever\textquotedbl{})} e confere com
+\cod{PyCallable\_Check} se o objeto é uma função. Deixar para a
+primeira previsão faz o menu abrir na hora, porque importar numpy,
+pandas e scikit-learn leva alguns segundos.
+
+\paragraph{Chamada da função.}
+O método \cod{prever(string)} faz a conversão de tipos nos dois
+sentidos:
+
+\begin{lstlisting}[language=C++]
+PyObject *argumento  = PyUnicode_FromString(dados.c_str());  // string -> str
+PyObject *argumentos = PyTuple_Pack(1, argumento);           // (str,)
+Py_DECREF(argumento);
+PyObject *retorno = PyObject_CallObject(funcao, argumentos); // prever(dados)
+Py_DECREF(argumentos);
+...
+const char *texto = PyUnicode_AsUTF8(retorno);               // str -> char*
+string resultado = texto;                                    // copia antes do DECREF
+Py_DECREF(retorno);
+\end{lstlisting}
+
+\paragraph{Contagem de referências.}
+Na Python C API cada objeto tem um contador de referências. Toda
+função que retorna uma \emph{referência nova} (\cod{PyUnicode\_FromString},
+\cod{PyTuple\_Pack}, \cod{PyObject\_CallObject},
+\cod{PyImport\_ImportModule}, \cod{PyObject\_GetAttrString},
+\cod{PyObject\_Str}) obriga quem chamou a fazer \cod{Py\_DECREF}
+quando terminar de usar o objeto; se não fizer, a memória vaza. Já
+\cod{PySys\_GetObject} retorna uma \emph{referência emprestada}, que
+não pode receber \cod{Py\_DECREF}. O código faz o \cod{Py\_DECREF} em
+todos os caminhos, inclusive antes de cada \cod{throw}. O texto
+retornado por \cod{PyUnicode\_AsUTF8} pertence ao objeto Python, por
+isso é copiado para uma \cod{std::string} antes do \cod{Py\_DECREF}.
+
+\paragraph{Tratamento de erros.}
+Se qualquer chamada retornar \cod{NULL}, existe um erro pendente no
+Python. O método privado \cod{obtemErroPython()} lê esse erro com
+\cod{PyErr\_Fetch}/\cod{PyErr\_NormalizeException}, monta um texto
+como \cod{\textquotedbl{}ModuleNotFoundError: No module named 'pandas'\textquotedbl{}}, limpa o
+erro e libera as referências. O \cod{MotorPython} então lança uma
+\cod{PythonException} com essa mensagem, que é capturada por
+\cod{try}/\cod{catch} no \cod{main}. O programa mostra a mensagem em
+vermelho e volta ao menu, sem fechar.
+
+\paragraph{Destrutor.}
+Libera a função e o módulo (\cod{Py\_XDECREF}, que aceita
+\cod{NULL}) e chama \cod{Py\_Finalize()}. Como na outra classe, a
+cópia é proibida (construtor de cópia e \cod{operator=} privados),
+para que \cod{Py\_Finalize} não seja chamado duas vezes.
+
+\subsection{Classe \cod{PythonException}}
+
+Exceção derivada de \cod{std::exception}, como no Lab 11. Guarda a
+mensagem num atributo \cod{string} e a devolve em \cod{what()}.
+
+\subsection{\cod{main.cpp}: menu e validação}
+
+\paragraph{Início.}
+O \cod{main} muda a pasta atual para a pasta do executável (assim o
+programa encontra o \cod{motor\_preditivo.py}, os \cod{.pkl} e o
+banco mesmo se for chamado de outra pasta), prepara o console do
+Windows para UTF-8 e cores ANSI, cria o \cod{GerenciadorFinanceiro} e
+o \cod{MotorPython} e mostra o título.
+
+\paragraph{Laço do menu.}
+Um \cod{do \{ \ldots \} while (opcao != 6)} mostra o menu e trata a
+opção:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}c X@{}}
+\toprule
+\textbf{Opção} & \textbf{O que acontece} \\
+\midrule
+1 & \cod{lePerfilSimplificado()} lê mês/ano, renda, gasto, score,
+    categoria e nível de estresse; \cod{inserePerfil} grava. \\
+2 & \cod{lePerfilDetalhado()} lê mês/ano e as 19 entradas em três
+    blocos; \cod{inserePerfil} grava. \\
+3 & \cod{buscaPerfis} + \cod{imprimePerfis}: tabela com ID, mês/ano,
+    tipo, renda, gasto, score, categoria e estresse. \\
+4 & Lê o ID e chama \cod{excluiPerfil}; mostra se o perfil não
+    existia. \\
+5 & Lê o ID, monta a string com \cod{buscaDadosPrevisao}, chama
+    \cod{motor.prever} e mostra o relatório (verde) ou o erro
+    (vermelho). \\
+6 & Sai do laço. Os destrutores fecham o banco e finalizam o Python. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Leitura robusta das entradas.}
+Nenhuma entrada usa \cod{cin >> variavel} direto, porque assim
+\cod{12abc} seria aceito como 12 e uma letra deixaria o \cod{cin} em
+estado de erro, travando o menu num laço infinito. Em vez disso:
+
+\begin{itemize}
+    \item \cod{leLinha()} lê a linha inteira com \cod{getline} e
+          remove espaços e o \cod{\textbackslash r} do final. Se a
+          entrada acabar (Ctrl+Z ou fim do arquivo), encerra o
+          programa.
+    \item \cod{lerInteiro} e \cod{lerDouble} convertem a linha com um
+          \cod{istringstream} e só aceitam se a linha inteira for um
+          número dentro da faixa pedida. Caso contrário mostram a
+          mensagem de erro com os limites (ex.: \emph{``entre 0 e
+          1.000.000.000''}) e perguntam de novo.
+    \item \cod{lerMesAno} aceita \cod{M/AAAA} ou \cod{MM/AAAA}, com mês
+          de 1 a 12 e ano de 1900 a 2100, e sempre devolve
+          \cod{MM/AAAA} (\cod{1/2026} vira \cod{01/2026}).
+    \item \cod{escolheOpcao} mostra uma lista numerada
+          (\cod{[01]}, \cod{[02]}, \ldots) com os nomes em português e
+          devolve o valor em inglês correspondente.
+\end{itemize}
+
+\paragraph{Português na tela, inglês no banco.}
+O modelo foi treinado com um dataset em inglês, então categorias como
+\cod{Rent} e \cod{Groceries} precisam chegar ao Python exatamente
+assim. O \cod{main.cpp} tem dois vetores paralelos para cada lista: o
+valor em inglês (\cod{CATEGORIAS}) e o rótulo em português
+(\cod{CATEGORIAS\_PT}). A tela mostra o rótulo; o banco e o Python
+recebem o valor. A função \cod{traduz} faz o caminho inverso na
+listagem.
+
+\paragraph{Cores.}
+Os textos usam códigos ANSI de 256 cores: título azul, cadastros em
+roxo, listagem em laranja, exclusão em ciano, previsão em verde e
+erros em vermelho. No Windows, \cod{preparaConsole()} liga o
+processamento desses códigos no console, e o título em blocos é
+escrito com \cod{WriteConsoleW} para os caracteres Unicode
+aparecerem corretamente.
+
+% ============================================================
+\section{O banco de dados SQLite}
+% ============================================================
+
+O banco é o arquivo \cod{financas.db}, criado na primeira execução. A
+tabela \cod{perfis} tem 22 colunas: \cod{id}, \cod{mes\_ano},
+\cod{tipo} e as 19 features. Os nomes das colunas estão em português;
+os valores de texto (categorias etc.) ficam em inglês.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+\textbf{Coluna} & \textbf{Tipo} & \textbf{Modo} & \textbf{Restrição} \\
+\midrule
+\cod{id} & INTEGER & ambos & \cod{PRIMARY KEY AUTOINCREMENT} \\
+\cod{mes\_ano} & TEXT & ambos & \cod{NOT NULL}, formato \cod{\_\_/\_\_\_\_} \\
+\cod{tipo} & TEXT & ambos & \cod{'S'} ou \cod{'D'} \\
+\cod{renda} & REAL & ambos & $\geq 0$ \\
+\cod{score} & REAL & ambos & entre 0 e 1000 \\
+\cod{nivel\_estresse} & TEXT & ambos & \cod{NOT NULL} \\
+\cod{categoria} & TEXT & ambos & \cod{NOT NULL} \\
+\cod{gasto\_total} & REAL & ambos & $\geq 0$ \\
+\cod{tipo\_renda} & TEXT & D & --- \\
+\cod{taxa\_endividamento} & REAL & D & entre 0 e 1 \\
+\cod{pagamento\_emprestimo} & REAL & D & $\geq 0$ \\
+\cod{aluguel} & REAL & D & $\geq 0$ \\
+\cod{valor\_investido} & REAL & D & $\geq 0$ \\
+\cod{fundo\_emergencia} & REAL & D & $\geq 0$ \\
+\cod{qtd\_assinaturas} & INTEGER & D & $\geq 0$ \\
+\cod{qtd\_transacoes} & INTEGER & D & $\geq 0$ \\
+\cod{taxa\_poupanca} & REAL & D & entre 0 e 1 \\
+\cod{meta\_orcamento} & REAL & D & $\geq 0$ \\
+\cod{cenario\_economico} & TEXT & D & --- \\
+\cod{fluxo\_caixa} & TEXT & D & --- \\
+\cod{nota\_aconselhamento} & REAL & D & entre 0 e 100 \\
+\cod{flag\_fraude} & INTEGER & D & 0 ou 1 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+As colunas marcadas ``D'' ficam \cod{NULL} num perfil simplificado; o
+Python estima esses valores na hora da previsão. As restrições
+\cod{CHECK} protegem o banco mesmo que alguém grave dados por fora do
+programa; um \cod{NULL} passa em todos os \cod{CHECK}. A mesma
+definição está no \cod{criaTabela()} do C++ e no arquivo
+\cod{banco\_perfis\_financeiros.sql}, que pode ser usado para criar o
+banco à mão:
+
+\begin{lstlisting}
+sqlite3 financas.db < banco_perfis_financeiros.sql
+\end{lstlisting}
+
+Observação: \cod{CREATE TABLE IF NOT EXISTS} não altera uma tabela que
+já existe. Um \cod{financas.db} criado por uma versão anterior
+continua funcionando, mas sem os \cod{CHECK}; para tê-los, basta apagar
+o arquivo.
+
+% ============================================================
+\section{A string trocada entre C++ e Python}\label{sec:string}
+% ============================================================
+
+\cod{buscaDadosPrevisao(id, dados)} junta duas partes separadas por
+\cod{|}:
+
+\begin{enumerate}
+    \item os dados do perfil escolhido, vindos de
+          \cod{getDadosFormatados()} (5 ou 19 campos separados por
+          vírgula);
+    \item o histórico de gastos de \textbf{todos} os perfis, em ordem
+          de ano e mês, separados por \cod{;}
+          (\cod{montaHistoricoGastos}).
+\end{enumerate}
+
+Exemplo de um perfil simplificado com três meses cadastrados:
+
+\begin{lstlisting}
+4500.000000,3000.000000,700.000000,Rent,Low|2800.000000;2950.000000;3000.000000
+\end{lstlisting}
+
+O Python devolve o relatório pronto, como texto de várias linhas. A
+última linha é o resumo pedido no enunciado (a reta desse exemplo tem
+$a = 100$ e $b = 2850$, logo prevê R\$~3.250 para o 4º mês; o valor do
+ML é ilustrativo):
+
+\begin{lstlisting}
+RL: 3250.00 | ML: 3049.27 | Tendencia: Alta
+\end{lstlisting}
+
+Se algo der errado dentro do Python (categoria desconhecida, arquivo
+\cod{.pkl} ausente, número inválido), \cod{prever} não lança exceção:
+devolve uma string começando por \cod{[ERRO]}, e o C++ a mostra em
+vermelho. Exceções que escapem do Python (por exemplo, um erro de
+importação) são tratadas pelo \cod{MotorPython} (seção
+\ref{sec:motor}).
+
+% ============================================================
+\section{O motor preditivo em Python}
+% ============================================================
+
+\cod{motor\_preditivo.py} é importado pelo C++ uma única vez. Ao ser
+importado, ele carrega os 6 arquivos \cod{.pkl} com
+\cod{joblib.load}. Se algum faltar ou não puder ser lido, ele guarda
+a mensagem de erro e toda chamada a \cod{prever} devolve essa
+mensagem.
+
+\subsection{A função \cod{prever(dados\_str)}}
+
+\begin{enumerate}
+    \item Separa o perfil do histórico pelo \cod{|} e o perfil pelas
+          vírgulas. Aceita 5 ou 19 campos.
+    \item Monta um \cod{DataFrame} de uma linha com as 18 features de
+          entrada do modelo (\cod{\_montar\_perfil}). No modo
+          simplificado, as que faltam são estimadas (seção
+          \ref{sec:estimativa}).
+    \item Confere se os textos (categoria, tipo de renda, cenário,
+          fluxo de caixa, estresse) existem nos encoders do treino.
+    \item Calcula a previsão do modelo de ML.
+    \item Calcula a Regressão Linear Simples sobre o histórico.
+    \item Monta o relatório.
+\end{enumerate}
+
+\subsection{Estimativa das features no modo simplificado}\label{sec:estimativa}
+
+O cadastro simplificado informa renda, gasto, score, categoria e nível
+de estresse. O modelo precisa de mais 14 valores, que são estimados
+(a maioria a partir da renda):
+
+\begin{center}
+\begin{tabular}{@{}l l@{}}
+\toprule
+\textbf{Feature} & \textbf{Valor estimado} \\
+\midrule
+taxa de endividamento & 30\% \\
+pagamento de empréstimos & 10\% da renda \\
+aluguel ou financiamento & 30\% da renda \\
+valor investido & 5\% da renda \\
+meta de orçamento & 80\% da renda \\
+taxa de poupança & 10\% \\
+fundo de emergência & R\$ 1.000 \\
+assinaturas / transações & 3 / 30 \\
+nota de aconselhamento & 50 \\
+suspeita de fraude & não \\
+tipo de renda / cenário / fluxo & \cod{Salary} / \cod{normal} / \cod{Positive} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Regressão Linear Simples}
+
+\cod{calcular\_regressao\_linear} usa o método dos mínimos quadrados.
+Os gastos do histórico são os valores $y_1, \ldots, y_n$ e o eixo $x$
+é a posição do mês ($x = 1, 2, \ldots, n$):
+
+\[
+a = \frac{n\sum x_i y_i - \sum x_i \sum y_i}{n\sum x_i^2 - \left(\sum x_i\right)^2},
+\qquad
+b = \frac{\sum y_i - a\sum x_i}{n}
+\]
+
+A previsão é o ponto seguinte da reta, $\hat{y} = a(n+1) + b$
+(limitado a no mínimo zero). São necessários pelo menos 2 perfis; com
+menos, o relatório mostra ``Indisponível''. A tendência da regressão
+compara a previsão com o último gasto do histórico.
+
+\subsection{Previsão do modelo de ML}
+
+\cod{\_prever\_ml} aplica ao perfil exatamente o mesmo
+pré-processamento do treino, usando os transformadores salvos (sem
+treiná-los de novo):
+
+\begin{enumerate}
+    \item \textbf{OneHotEncoder} (\cod{encoder.pkl}) nas 4 colunas
+          nominais: cenário, tipo de renda, categoria e fluxo de caixa.
+    \item \textbf{OrdinalEncoder} (\cod{ordinal\_encoder.pkl}) no nível
+          de estresse: Low = 0, Medium = 1, High = 2.
+    \item \textbf{PowerTransformer} Yeo-Johnson (\cod{power.pkl}) nas 3
+          colunas de cauda longa: investimento, fundo de emergência e
+          aluguel.
+    \item \textbf{StandardScaler} (\cod{scaler.pkl}) nas 10 colunas
+          numéricas, na ordinal e nas one-hot.
+    \item \textbf{PCA} (\cod{pca.pkl}): as 33 colunas resultantes são
+          reduzidas a 28 componentes, que guardam 95\% da variância.
+    \item O modelo (\cod{melhor\_modelo\_otimizado.pkl}) prevê o gasto.
+\end{enumerate}
+
+A tendência do ML compara a previsão com o gasto do perfil escolhido:
+\textbf{ALTA} se a previsão for maior, \textbf{QUEDA} se for menor e
+\textbf{ESTÁVEL} se forem iguais (diferença menor que R\$ 0,01).
+
+% ============================================================
+\section{O treinamento do modelo}
+% ============================================================
+
+\cod{treinamento\_modelo.py} gera os 6 \cod{.pkl}. Os passos são:
+
+\begin{enumerate}
+    \item Lê o \cod{personal\_finance\_tracker\_dataset.csv} (3.000
+          registros) e remove \cod{date} e \cod{user\_id}.
+    \item Mostra os histogramas de todas as colunas (análise
+          exploratória, para identificar as de cauda longa).
+    \item Define o alvo $y$ = \cod{monthly\_expense\_total}.
+    \item Remove as colunas que ``vazam'' a resposta:
+          \cod{discretionary\_spending} e \cod{essential\_spending}
+          (que somadas formam o próprio gasto), \cod{actual\_savings}
+          e \cod{savings\_goal\_met}. Com elas o modelo acertaria
+          trivialmente no treino, mas o analista não teria esses
+          valores antes do mês acontecer.
+    \item Divide em treino (80\%, 2.400) e teste (20\%, 600), com
+          \cod{random\_state=30}.
+    \item Ajusta os transformadores \textbf{só no treino} e aplica no
+          teste, para o teste não influenciar o pré-processamento.
+    \item Aplica o PCA (95\% da variância) e mostra os gráficos de
+          variância explicada.
+    \item Salva os 5 transformadores.
+    \item Otimiza e compara 5 modelos com \cod{GridSearchCV} e
+          validação cruzada de 5 partições, pelo RMSE: Regressão
+          Linear, Polinomial grau 3 com Lasso, Polinomial grau 3 com
+          Ridge, Random Forest e SVR. As grades no código já estão
+          reduzidas aos melhores valores encontrados na busca
+          iterativa descrita nos comentários.
+    \item Salva como \cod{melhor\_modelo\_otimizado.pkl} o modelo com
+          menor RMSE no teste.
+\end{enumerate}
+
+O modelo vencedor no treino atual foi o \textbf{Random Forest} com 270
+árvores de profundidade 1. No conjunto de teste ele teve
+RMSE~$\approx$~R\$~811 e $R^2 \approx 0{,}00$.
+
+\subsection{Interpretação do resultado}
+
+Um $R^2$ próximo de zero quer dizer que o modelo não explica a
+variação do gasto melhor do que a média: prever sempre a média do
+treino (R\$~3.022) dá praticamente o mesmo erro (RMSE~$\approx$~R\$~811).
+As previsões do modelo ficam todas numa faixa estreita, entre cerca de
+R\$~2.850 e R\$~3.170. Como este é o modelo com menor erro entre os
+cinco testados, nenhum dos outros fez melhor. Isso indica que, depois
+de removidas as colunas de vazamento, as features restantes do
+dataset quase não têm relação com o gasto mensal.
+
+Isso não é um defeito da integração: o sistema carrega e executa o
+modelo corretamente, e a comparação com a Regressão Linear funciona.
+Mas a apresentação deve deixar claro que a previsão do ML, com este
+dataset, fica sempre perto da média.
+
+\subsection{Trocar o modelo}
+
+Para usar outro modelo basta gerar os 6 \cod{.pkl} de novo com os
+mesmos nomes (por exemplo, mudando as grades no
+\cod{treinamento\_modelo.py} e rodando \cod{make modelo}). O C++ não
+muda. Os \cod{.pkl} precisam ser gerados com a mesma versão do
+scikit-learn que vai carregá-los: os que estão no repositório foram
+gerados com o scikit-learn 1.2.2 do MSYS2.
+
+% ============================================================
+\section{Compilação e execução}
+% ============================================================
+
+O \cod{Makefile} funciona no Windows e no Linux. Ele descobre sozinho
+onde estão os cabeçalhos e a biblioteca do Python (pelo
+\cod{pkg-config python3-embed} no Windows e pelo
+\cod{python3-config} no Linux) e linka o SQLite com \cod{-lsqlite3}.
+
+\subsection{Windows (MSYS2)}
+
+Instale o MSYS2 e, no terminal \emph{MSYS2 UCRT64}:
+
+\begin{lstlisting}
+pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make \
+          mingw-w64-ucrt-x86_64-sqlite3 mingw-w64-ucrt-x86_64-python \
+          mingw-w64-ucrt-x86_64-python-numpy mingw-w64-ucrt-x86_64-python-pandas \
+          mingw-w64-ucrt-x86_64-python-scikit-learn mingw-w64-ucrt-x86_64-python-joblib \
+          mingw-w64-ucrt-x86_64-python-matplotlib mingw-w64-ucrt-x86_64-python-seaborn \
+          mingw-w64-ucrt-x86_64-python-scipy
+\end{lstlisting}
+
+Depois, na pasta \cod{Projeto Final} (no MSYS2 ou no PowerShell, com
+\cod{C:\textbackslash msys64\textbackslash ucrt64\textbackslash bin}
+no \cod{PATH}):
+
+\begin{lstlisting}
+mingw32-make            # compila e gera programa.exe
+.\programa.exe          # PowerShell  (no MSYS2: ./programa.exe)
+\end{lstlisting}
+
+No Windows o executável é linkado com \cod{-static-libstdc++
+-static-libgcc}, e o \cod{Makefile} passa ao código o caminho do
+Python (\cod{PYTHON\_HOME}), usado pelo \cod{MotorPython}.
+
+\subsection{Linux (Debian/Ubuntu)}
+
+\begin{lstlisting}
+sudo apt install g++ make pkg-config libsqlite3-dev python3-dev python3-venv
+make deps       # cria o .venv e instala o requirements.txt
+make modelo     # gera os .pkl com o scikit-learn do .venv
+make
+./programa
+\end{lstlisting}
+
+O \cod{make modelo} é necessário no Linux porque o \cod{requirements.txt}
+instala o scikit-learn 1.7.2, que não lê os \cod{.pkl} gerados com o
+1.2.2.
+
+\subsection{Outros alvos do Makefile}
+
+\begin{itemize}
+    \item \cod{make run}: compila e executa.
+    \item \cod{make modelo}: roda o treinamento e abre os gráficos
+          (feche cada janela para continuar).
+          \cod{make modelo GRAFICOS=0} treina sem abrir janelas.
+    \item \cod{make clean}: apaga os \cod{.o} e o executável.
+\end{itemize}
+
+Para começar com o banco vazio, basta apagar o \cod{financas.db}.
+
+% ============================================================
+\section{Limitações conhecidas}
+% ============================================================
+
+\begin{itemize}
+    \item \textbf{Modelo de ML:} $R^2 \approx 0$ no teste; a previsão
+          fica sempre perto da média do dataset.
+    \item \textbf{Histórico único:} a tabela não tem a coluna
+          ``cliente''. A Regressão Linear usa o gasto de todos os
+          perfis como uma única série no tempo; perfis de clientes
+          diferentes, ou dois perfis do mesmo mês, entram juntos na
+          mesma reta.
+    \item \textbf{Renumeração de IDs:} pedida no projeto, mas muda a
+          chave primária de registros existentes. Num sistema real com
+          outras tabelas apontando para \cod{perfis}, isso quebraria
+          as referências.
+    \item \textbf{Mês/ano como texto:} a ordenação do histórico usa
+          \cod{substr} sobre o texto \cod{MM/AAAA}. Funciona porque o
+          C++ sempre grava nesse formato.
+    \item \textbf{Versão do scikit-learn:} os \cod{.pkl} só podem ser
+          lidos pela versão que os gerou; trocando a versão, é preciso
+          rodar \cod{make modelo}.
+    \item \textbf{Definição duplicada:} a tabela está definida no
+          \cod{criaTabela()} e no \cod{banco\_perfis\_financeiros.sql},
+          e os dois precisam ser mantidos iguais à mão.
+\end{itemize}
+
+\end{document}
