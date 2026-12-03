@@ -308,7 +308,7 @@ corrigir bancos antigos que já tinham buracos.
           programa fechava com o erro \cod{0xc0000374}.
     \item Chama \cod{Py\_Initialize()} e confere
           \cod{Py\_IsInitialized()}.
-    \item Coloca a pasta atual (\cod{"."}) no início do
+    \item Coloca a pasta atual (\cod{\textquotedbl{}.\textquotedbl{}}) no início do
           \cod{sys.path}, para que o \cod{import motor\_preditivo}
           encontre o arquivo.
     \item Se existir um ambiente virtual \cod{.venv} na pasta
@@ -319,8 +319,8 @@ corrigir bancos antigos que já tinham buracos.
 \paragraph{Importação na primeira previsão.}
 O método privado \cod{carregaModulo()} só roda na primeira vez que
 uma previsão é pedida. Ele chama
-\cod{PyImport\_ImportModule("motor\_preditivo")} e
-\cod{PyObject\_GetAttrString(modulo, "prever")} e confere com
+\cod{PyImport\_ImportModule(\textquotedbl{}motor\_preditivo\textquotedbl{})} e
+\cod{PyObject\_GetAttrString(modulo, \textquotedbl{}prever\textquotedbl{})} e confere com
 \cod{PyCallable\_Check} se o objeto é uma função. Deixar para a
 primeira previsão faz o menu abrir na hora, porque importar numpy,
 pandas e scikit-learn leva alguns segundos.
@@ -358,7 +358,7 @@ isso é copiado para uma \cod{std::string} antes do \cod{Py\_DECREF}.
 Se qualquer chamada retornar \cod{NULL}, existe um erro pendente no
 Python. O método privado \cod{obtemErroPython()} lê esse erro com
 \cod{PyErr\_Fetch}/\cod{PyErr\_NormalizeException}, monta um texto
-como \cod{"ModuleNotFoundError: No module named 'pandas'"}, limpa o
+como \cod{\textquotedbl{}ModuleNotFoundError: No module named 'pandas'\textquotedbl{}}, limpa o
 erro e libera as referências. O \cod{MotorPython} então lança uma
 \cod{PythonException} com essa mensagem, que é capturada por
 \cod{try}/\cod{catch} no \cod{main}. O programa mostra a mensagem em
