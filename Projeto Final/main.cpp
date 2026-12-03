@@ -60,6 +60,12 @@ const vector <string> FLUXOS_CAIXA_PT = {"Positivo", "Negativo", "Neutro"};
 #define VERDE       "\033[38;5;41m"
 #define VERMELHO    "\033[38;5;203m"
 #define CINZA_TEXTO "\033[38;5;250m"
+#define ROXO        "\033[38;5;141m"
+#define LARANJA     "\033[38;5;208m"
+
+// Cor das perguntas e listas de opcoes: cinza no menu, roxo durante
+// os cadastros (opcoes 1 e 2).
+string corTexto = CINZA_TEXTO;
 
 // ------------------------------------------------------------
 // Funcao auxiliar preparaConsole: no Windows, liga o UTF-8 (para
@@ -128,9 +134,9 @@ void exibeCabecalho() {
 // ------------------------------------------------------------
 void exibeMenu() {
     cout << "\n";
-    cout << "  " << CIANO << ">" << RESET << "  " << CIANO << NEGRITO << "[ 1 ]" << RESET << CIANO << "  Cadastrar Perfil (Simplificado)" << RESET << "\n";
-    cout << "  " << CIANO << ">" << RESET << "  " << CIANO << NEGRITO << "[ 2 ]" << RESET << CIANO << "  Cadastrar Perfil (Detalhado)" << RESET << "\n";
-    cout << "  " << CIANO << ">" << RESET << "  " << CIANO << NEGRITO << "[ 3 ]" << RESET << CIANO << "  Listar Perfis Cadastrados" << RESET << "\n";
+    cout << "  " << ROXO << ">" << RESET << "  " << ROXO << NEGRITO << "[ 1 ]" << RESET << ROXO << "  Cadastrar Perfil (Simplificado)" << RESET << "\n";
+    cout << "  " << ROXO << ">" << RESET << "  " << ROXO << NEGRITO << "[ 2 ]" << RESET << ROXO << "  Cadastrar Perfil (Detalhado)" << RESET << "\n";
+    cout << "  " << LARANJA << ">" << RESET << "  " << LARANJA << NEGRITO << "[ 3 ]" << RESET << LARANJA << "  Listar Perfis Cadastrados" << RESET << "\n";
     cout << "  " << CIANO << ">" << RESET << "  " << CIANO << NEGRITO << "[ 4 ]" << RESET << CIANO << "  Excluir Perfil" << RESET << "\n";
     cout << "  " << VERDE << ">" << RESET << "  " << VERDE << NEGRITO << "[ 5 ]" << RESET << VERDE << "  Previsao e Comparacao (Python + ML)" << RESET << "\n";
     cout << "  " << VERMELHO << ">" << RESET << "  " << VERMELHO << NEGRITO << "[ 6 ]" << RESET << VERMELHO << "  Sair do Sistema" << RESET << "\n\n";
@@ -197,7 +203,7 @@ void limparBuffer() {
 int lerInteiro(const string &mensagem, int minimo, int maximo) {
     int valor;
     while (true) {
-        cout << CINZA_TEXTO << "  " << mensagem << RESET;
+        cout << corTexto << "  " << mensagem << RESET;
         if (cin >> valor && valor >= minimo && valor <= maximo) {
             cin.ignore(1000, '\n');
             return valor;
@@ -215,7 +221,7 @@ int lerInteiro(const string &mensagem, int minimo, int maximo) {
 double lerDouble(const string &mensagem, double minimo, double maximo) {
     double valor;
     while (true) {
-        cout << CINZA_TEXTO << "  " << mensagem << RESET;
+        cout << corTexto << "  " << mensagem << RESET;
         if (cin >> valor && valor >= minimo && valor <= maximo) {
             cin.ignore(1000, '\n');
             return valor;
@@ -233,7 +239,7 @@ double lerDouble(const string &mensagem, double minimo, double maximo) {
 string lerMesAno(const string &mensagem) {
     while (true) {
         string texto;
-        cout << CINZA_TEXTO << "  " << mensagem << RESET;
+        cout << corTexto << "  " << mensagem << RESET;
         if (!getline(cin, texto)) {
             limparBuffer();      // Fim da entrada: encerra.
         }
@@ -266,9 +272,9 @@ string lerMesAno(const string &mensagem) {
 // ------------------------------------------------------------
 string escolheOpcao(const string &titulo, const vector <string> &opcoes,
                     const vector <string> &rotulos) {
-    cout << "\n" << CINZA_TEXTO << "  " << titulo << RESET << endl;
+    cout << "\n" << corTexto << "  " << titulo << RESET << endl;
     for (unsigned i = 0; i < rotulos.size(); i++) {
-        cout << CINZA_TEXTO << "    [" << setw(2) << setfill('0') << right << (i + 1)
+        cout << corTexto << "    [" << setw(2) << setfill('0') << right << (i + 1)
              << setfill(' ') << left << "] "
              << rotulos[i] << RESET << endl;
     }
@@ -296,14 +302,16 @@ string traduz(const string &valor, const vector <string> &opcoes,
 PerfilFinanceiro lePerfilSimplificado() {
     PerfilFinanceiro perfil;
     perfil.setTipo('S');
+    corTexto = ROXO;
 
-    cout << "\n  " << CIANO << "--- CADASTRO DE PERFIL (SIMPLIFICADO) ---" << RESET << "\n" << endl;
+    cout << "\n  " << ROXO << NEGRITO << "--- CADASTRO DE PERFIL (SIMPLIFICADO) ---" << RESET << "\n" << endl;
     perfil.setMesAno(lerMesAno("Mes/Ano de Referencia (MM/AAAA): "));
     perfil.setRenda(lerDouble("Renda Mensal (R$): ", 0.0, 1e9));
     perfil.setGastoTotal(lerDouble("Gasto Total do Mes (R$): ", 0.0, 1e9));
     perfil.setScore(lerDouble("Score de Credito (0 a 1000): ", 0.0, 1000.0));
     perfil.setCategoria(escolheOpcao("Categoria Principal de Gasto:", CATEGORIAS, CATEGORIAS_PT));
     perfil.setNivelEstresse(escolheOpcao("Nivel de Estresse Financeiro:", NIVEIS_ESTRESSE, NIVEIS_ESTRESSE_PT));
+    corTexto = CINZA_TEXTO;
     return perfil;
 }
 
@@ -314,24 +322,25 @@ PerfilFinanceiro lePerfilSimplificado() {
 PerfilFinanceiro lePerfilDetalhado() {
     PerfilFinanceiro perfil;
     perfil.setTipo('D');
+    corTexto = ROXO;
 
-    cout << "\n  " << CIANO << "--- CADASTRO DE PERFIL (DETALHADO) ---" << RESET << "\n" << endl;
+    cout << "\n  " << ROXO << NEGRITO << "--- CADASTRO DE PERFIL (DETALHADO) ---" << RESET << "\n" << endl;
     perfil.setMesAno(lerMesAno("Mes/Ano de Referencia (MM/AAAA): "));
 
-    cout << "\n  " << AZUL_TITULO << "[Bloco 1: Perfil do Cliente]" << RESET << "\n" << endl;
+    cout << "\n  " << ROXO << NEGRITO << "[Bloco 1: Perfil do Cliente]" << RESET << "\n" << endl;
     perfil.setRenda(lerDouble("Renda Mensal (R$): ", 0.0, 1e9));
     perfil.setScore(lerDouble("Score de Credito (0 a 1000): ", 0.0, 1000.0));
     perfil.setTipoRenda(escolheOpcao("Tipo de Renda:", TIPOS_RENDA, TIPOS_RENDA_PT));
     perfil.setNivelEstresse(escolheOpcao("Nivel de Estresse Financeiro:", NIVEIS_ESTRESSE, NIVEIS_ESTRESSE_PT));
     perfil.setCategoria(escolheOpcao("Categoria Principal de Gasto:", CATEGORIAS, CATEGORIAS_PT));
 
-    cout << "\n  " << AZUL_TITULO << "[Bloco 2: Dividas e Custos Fixos]" << RESET << "\n" << endl;
+    cout << "\n  " << ROXO << NEGRITO << "[Bloco 2: Dividas e Custos Fixos]" << RESET << "\n" << endl;
     perfil.setGastoTotal(lerDouble("Gasto Total do Mes (R$): ", 0.0, 1e9));
     perfil.setTaxaEndividamento(lerDouble("Taxa de Endividamento (ex: 0.30 para 30%): ", 0.0, 1.0));
     perfil.setPagamentoEmprestimo(lerDouble("Pagamento Mensal de Emprestimos (R$): ", 0.0, 1e9));
     perfil.setAluguel(lerDouble("Aluguel ou Financiamento Imobiliario (R$): ", 0.0, 1e9));
 
-    cout << "\n  " << AZUL_TITULO << "[Bloco 3: Comportamento Financeiro]" << RESET << "\n" << endl;
+    cout << "\n  " << ROXO << NEGRITO << "[Bloco 3: Comportamento Financeiro]" << RESET << "\n" << endl;
     perfil.setValorInvestido(lerDouble("Valor Investido no Mes (R$): ", 0.0, 1e9));
     perfil.setFundoEmergencia(lerDouble("Fundo de Emergencia (R$): ", 0.0, 1e9));
     perfil.setQtdAssinaturas(lerInteiro("Quantidade de Assinaturas Ativas: ", 0, 1000));
@@ -342,6 +351,7 @@ PerfilFinanceiro lePerfilDetalhado() {
     perfil.setFluxoCaixa(escolheOpcao("Status do Fluxo de Caixa:", FLUXOS_CAIXA, FLUXOS_CAIXA_PT));
     perfil.setNotaAconselhamento(lerDouble("Nota de Aconselhamento Financeiro (0 a 100): ", 0.0, 100.0));
     perfil.setFlagFraude(lerInteiro("Houve Suspeita de Fraude no Mes? (0 - Nao | 1 - Sim): ", 0, 1));
+    corTexto = CINZA_TEXTO;
     return perfil;
 }
 
@@ -354,12 +364,12 @@ void imprimePerfis(const vector <PerfilFinanceiro> &perfis) {
         return;
     }
 
-    cout << "\n  " << CIANO << "--- LISTA DE PERFIS CADASTRADOS ---" << RESET << "\n" << endl;
-    cout << NEGRITO << left
+    cout << "\n  " << LARANJA << NEGRITO << "--- LISTA DE PERFIS CADASTRADOS ---" << RESET << "\n" << endl;
+    cout << LARANJA << NEGRITO << left
          << "  " << setw(5) << "ID" << setw(9) << "Mes/Ano" << setw(6) << "Tipo"
          << setw(13) << "Renda (R$)" << setw(13) << "Gasto (R$)" << setw(8) << "Score"
          << setw(16) << "Categoria" << "Estresse" << RESET << endl;
-    cout << "  " << string(78, '-') << endl;
+    cout << LARANJA << "  " << string(78, '-') << endl;
 
     cout << fixed << setprecision(2);
     for (unsigned i = 0; i < perfis.size(); i++) {
@@ -372,8 +382,8 @@ void imprimePerfis(const vector <PerfilFinanceiro> &perfis) {
              << setw(16) << traduz(perfis[i].getCategoria(), CATEGORIAS, CATEGORIAS_PT)
              << traduz(perfis[i].getNivelEstresse(), NIVEIS_ESTRESSE, NIVEIS_ESTRESSE_PT) << endl;
     }
-    cout << "  " << string(78, '-') << endl;
-    cout << CINZA_TEXTO << "  Tipo: S = Simplificado | D = Detalhado" << RESET << endl;
+    cout << "  " << string(78, '-') << RESET << endl;
+    cout << LARANJA << "  Tipo: S = Simplificado | D = Detalhado" << RESET << endl;
 }
 
 int main(int argc, char *argv[]) {
