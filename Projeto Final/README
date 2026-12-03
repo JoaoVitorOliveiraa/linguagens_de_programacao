@@ -25,7 +25,7 @@ O sistema integra três componentes:
 
     - SQLite (persistência): tabela "perfis" no arquivo
       financas.db, criada automaticamente na primeira
-      execução (estrutura documentada em schema.sql).
+      execução (estrutura documentada em banco_perfis_financeiros.sql).
 
     - Python (análise de dados e ML): motor_preditivo.py,
       que estima as features faltantes, calcula a Regressão
@@ -196,7 +196,7 @@ ESTRUTURA DOS ARQUIVOS
     requirements.txt                        - Pacotes Python (pip).
     *.pkl                                   - Modelo e transformadores treinados.
     personal_finance_tracker_dataset.csv    - Dataset de treino.
-    schema.sql                              - Estrutura da tabela perfis.
+    banco_perfis_financeiros.sql            - Estrutura da tabela perfis.
     Makefile                                - Compilação (Windows e Linux).
     README                                  - Arquivo de descrição do projeto.
 

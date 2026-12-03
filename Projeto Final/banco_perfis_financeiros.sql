@@ -1,8 +1,8 @@
 -- ============================================================
--- Arquivo: schema.sql
+-- Arquivo: banco_perfis_financeiros.sql
 -- Descricao: Tabela "perfis" do banco SQLite. O programa cria
 --            a mesma tabela ao abrir financas.db. Para criar
---            manualmente: sqlite3 financas.db < schema.sql
+--            manualmente: sqlite3 financas.db < banco_perfis_financeiros.sql
 --
 -- Simplificado (tipo 'S'): preenche mes_ano, renda, score,
 -- nivel_estresse, categoria e gasto_total. As outras colunas

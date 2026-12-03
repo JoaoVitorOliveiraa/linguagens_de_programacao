@@ -54,7 +54,7 @@ GerenciadorFinanceiro::~GerenciadorFinanceiro() {
 }
 
 // ------------------------------------------------------------
-// criaTabela: mesma tabela do schema.sql.
+// criaTabela: mesma tabela do banco_perfis_financeiros.sql.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::criaTabela() {
     string sql = "CREATE TABLE IF NOT EXISTS perfis ("
