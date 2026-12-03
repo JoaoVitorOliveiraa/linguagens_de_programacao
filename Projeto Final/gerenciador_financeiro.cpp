@@ -43,7 +43,7 @@ GerenciadorFinanceiro::GerenciadorFinanceiro(string nome) : db(NULL), nomeBanco(
     }
 
     // Bancos antigos podem ter buracos nos IDs: arruma ao abrir.
-    renumeraIds();
+    arrumaIds();
 }
 
 // ------------------------------------------------------------
@@ -59,13 +59,27 @@ GerenciadorFinanceiro::~GerenciadorFinanceiro() {
 bool GerenciadorFinanceiro::criaTabela() {
     string sql = "CREATE TABLE IF NOT EXISTS perfis ("
                  "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-                 "mes_ano TEXT NOT NULL, tipo TEXT NOT NULL, "
-                 "renda REAL, score REAL, tipo_renda TEXT, nivel_estresse TEXT, categoria TEXT, "
-                 "gasto_total REAL, taxa_endividamento REAL, pagamento_emprestimo REAL, aluguel REAL, "
-                 "valor_investido REAL, fundo_emergencia REAL, qtd_assinaturas INTEGER, "
-                 "qtd_transacoes INTEGER, taxa_poupanca REAL, meta_orcamento REAL, "
-                 "cenario_economico TEXT, fluxo_caixa TEXT, nota_aconselhamento REAL, "
-                 "flag_fraude INTEGER);";
+                 "mes_ano TEXT NOT NULL CHECK (mes_ano LIKE '__/____'), "
+                 "tipo TEXT NOT NULL CHECK (tipo IN ('S', 'D')), "
+                 "renda REAL NOT NULL CHECK (renda >= 0), "
+                 "score REAL NOT NULL CHECK (score BETWEEN 0 AND 1000), "
+                 "tipo_renda TEXT, "
+                 "nivel_estresse TEXT NOT NULL, "
+                 "categoria TEXT NOT NULL, "
+                 "gasto_total REAL NOT NULL CHECK (gasto_total >= 0), "
+                 "taxa_endividamento REAL CHECK (taxa_endividamento BETWEEN 0 AND 1), "
+                 "pagamento_emprestimo REAL CHECK (pagamento_emprestimo >= 0), "
+                 "aluguel REAL CHECK (aluguel >= 0), "
+                 "valor_investido REAL CHECK (valor_investido >= 0), "
+                 "fundo_emergencia REAL CHECK (fundo_emergencia >= 0), "
+                 "qtd_assinaturas INTEGER CHECK (qtd_assinaturas >= 0), "
+                 "qtd_transacoes INTEGER CHECK (qtd_transacoes >= 0), "
+                 "taxa_poupanca REAL CHECK (taxa_poupanca BETWEEN 0 AND 1), "
+                 "meta_orcamento REAL CHECK (meta_orcamento >= 0), "
+                 "cenario_economico TEXT, "
+                 "fluxo_caixa TEXT, "
+                 "nota_aconselhamento REAL CHECK (nota_aconselhamento BETWEEN 0 AND 100), "
+                 "flag_fraude INTEGER CHECK (flag_fraude IN (0, 1)));";
     return sqlite3_exec(db, sql.c_str(), NULL, NULL, NULL) == SQLITE_OK;
 }
 
@@ -86,28 +100,43 @@ bool GerenciadorFinanceiro::inserePerfil(const PerfilFinanceiro &p) {
         return false;
     }
 
+    // Campos do cadastro simplificado (sempre preenchidos).
     string tipo(1, p.getTipo());
-    sqlite3_bind_text(stmt, 1, p.getMesAno().c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 2, tipo.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_double(stmt, 3, p.getRenda());
-    sqlite3_bind_double(stmt, 4, p.getScore());
-    sqlite3_bind_text(stmt, 5, p.getTipoRenda().c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 6, p.getNivelEstresse().c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 7, p.getCategoria().c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_double(stmt, 8, p.getGastoTotal());
-    sqlite3_bind_double(stmt, 9, p.getTaxaEndividamento());
-    sqlite3_bind_double(stmt, 10, p.getPagamentoEmprestimo());
-    sqlite3_bind_double(stmt, 11, p.getAluguel());
-    sqlite3_bind_double(stmt, 12, p.getValorInvestido());
-    sqlite3_bind_double(stmt, 13, p.getFundoEmergencia());
-    sqlite3_bind_int(stmt, 14, p.getQtdAssinaturas());
-    sqlite3_bind_int(stmt, 15, p.getQtdTransacoes());
-    sqlite3_bind_double(stmt, 16, p.getTaxaPoupanca());
-    sqlite3_bind_double(stmt, 17, p.getMetaOrcamento());
-    sqlite3_bind_text(stmt, 18, p.getCenarioEconomico().c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 19, p.getFluxoCaixa().c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_double(stmt, 20, p.getNotaAconselhamento());
-    sqlite3_bind_int(stmt, 21, p.getFlagFraude());
+    int rc = SQLITE_OK;
+    rc |= sqlite3_bind_text(stmt, 1, p.getMesAno().c_str(), -1, SQLITE_TRANSIENT);
+    rc |= sqlite3_bind_text(stmt, 2, tipo.c_str(), -1, SQLITE_TRANSIENT);
+    rc |= sqlite3_bind_double(stmt, 3, p.getRenda());
+    rc |= sqlite3_bind_double(stmt, 4, p.getScore());
+    rc |= sqlite3_bind_text(stmt, 6, p.getNivelEstresse().c_str(), -1, SQLITE_TRANSIENT);
+    rc |= sqlite3_bind_text(stmt, 7, p.getCategoria().c_str(), -1, SQLITE_TRANSIENT);
+    rc |= sqlite3_bind_double(stmt, 8, p.getGastoTotal());
+
+    // Campos so do cadastro detalhado. No simplificado ficam NULL
+    // (o Python estima esses valores na hora da previsao), para nao
+    // gravar um 0 que pareceria um dado real.
+    if (p.getTipo() == 'D') {
+        rc |= sqlite3_bind_text(stmt, 5, p.getTipoRenda().c_str(), -1, SQLITE_TRANSIENT);
+        rc |= sqlite3_bind_double(stmt, 9, p.getTaxaEndividamento());
+        rc |= sqlite3_bind_double(stmt, 10, p.getPagamentoEmprestimo());
+        rc |= sqlite3_bind_double(stmt, 11, p.getAluguel());
+        rc |= sqlite3_bind_double(stmt, 12, p.getValorInvestido());
+        rc |= sqlite3_bind_double(stmt, 13, p.getFundoEmergencia());
+        rc |= sqlite3_bind_int(stmt, 14, p.getQtdAssinaturas());
+        rc |= sqlite3_bind_int(stmt, 15, p.getQtdTransacoes());
+        rc |= sqlite3_bind_double(stmt, 16, p.getTaxaPoupanca());
+        rc |= sqlite3_bind_double(stmt, 17, p.getMetaOrcamento());
+        rc |= sqlite3_bind_text(stmt, 18, p.getCenarioEconomico().c_str(), -1, SQLITE_TRANSIENT);
+        rc |= sqlite3_bind_text(stmt, 19, p.getFluxoCaixa().c_str(), -1, SQLITE_TRANSIENT);
+        rc |= sqlite3_bind_double(stmt, 20, p.getNotaAconselhamento());
+        rc |= sqlite3_bind_int(stmt, 21, p.getFlagFraude());
+    }
+    // (Parametros sem bind ficam NULL.)
+
+    if (rc != SQLITE_OK) {
+        cerr << "[ERRO] Falha ao preparar os dados do perfil: " << sqlite3_errmsg(db) << endl;
+        sqlite3_finalize(stmt);
+        return false;
+    }
 
     bool sucesso = (sqlite3_step(stmt) == SQLITE_DONE);
     if (!sucesso) {
@@ -176,65 +205,92 @@ bool GerenciadorFinanceiro::buscaPerfil(int id, PerfilFinanceiro &perfil) {
     sqlite3_stmt *stmt = NULL;
     bool achou = false;
 
-    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
-        sqlite3_bind_int(stmt, 1, id);
-        if (sqlite3_step(stmt) == SQLITE_ROW) {
-            perfil = lePerfil(stmt);
-            achou = true;
-        }
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) != SQLITE_OK) {
+        cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
+        return false;
+    }
+
+    sqlite3_bind_int(stmt, 1, id);
+    int rc = sqlite3_step(stmt);
+    if (rc == SQLITE_ROW) {
+        perfil = lePerfil(stmt);
+        achou = true;
+    } else if (rc != SQLITE_DONE) {      // SQLITE_DONE = ID nao existe.
+        cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
     }
     sqlite3_finalize(stmt);
     return achou;
 }
 
 // ------------------------------------------------------------
-// excluiPerfil: remove o perfil pelo ID. Retorna false se
-// nenhuma linha foi apagada.
+// excluiPerfil: remove o perfil pelo ID e renumera os seguintes
+// (o ID apagado e preenchido). A exclusao e a renumeracao ficam
+// na mesma transacao: ou as duas acontecem, ou nenhuma. Retorna
+// false se o ID nao existir ou se der erro no banco.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::excluiPerfil(int id) {
-    string sql = "DELETE FROM perfis WHERE id = ?;";
+    if (sqlite3_exec(db, "BEGIN;", NULL, NULL, NULL) != SQLITE_OK) {
+        cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
+        return false;
+    }
+
     sqlite3_stmt *stmt = NULL;
     bool removido = false;
-
-    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(db, "DELETE FROM perfis WHERE id = ?;", -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_int(stmt, 1, id);
-        removido = (sqlite3_step(stmt) == SQLITE_DONE) && (sqlite3_changes(db) > 0);
+        if (sqlite3_step(stmt) == SQLITE_DONE) {
+            removido = (sqlite3_changes(db) > 0);
+        } else {
+            cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
+        }
+    } else {
+        cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
     }
     sqlite3_finalize(stmt);
 
-    // Os perfis seguintes descem uma posicao, preenchendo o ID apagado.
-    if (removido) {
-        renumeraIds();
+    bool ok = removido && renumeraIds();
+    sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", NULL, NULL, NULL);
+    return ok;
+}
+
+// ------------------------------------------------------------
+// arrumaIds: chamado ao abrir o banco. Bancos antigos podem ter
+// buracos nos IDs; renumera numa transacao.
+// ------------------------------------------------------------
+void GerenciadorFinanceiro::arrumaIds() {
+    if (sqlite3_exec(db, "BEGIN;", NULL, NULL, NULL) != SQLITE_OK) {
+        cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
+        return;
     }
-    return removido;
+    bool ok = renumeraIds();
+    sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", NULL, NULL, NULL);
 }
 
 // ------------------------------------------------------------
 // renumeraIds: deixa os IDs continuos (1, 2, ..., N), mantendo
 // a ordem atual, e acerta o contador do AUTOINCREMENT para que
-// o proximo cadastro receba N + 1. Tudo numa transacao: se algo
-// falhar, nada muda.
+// o proximo cadastro receba N + 1. Deve ser chamada dentro de
+// uma transacao (BEGIN ... COMMIT), aberta por quem chama.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::renumeraIds() {
     // IDs atuais em ordem crescente.
     vector <int> ids;
     sqlite3_stmt *stmt = NULL;
-    if (sqlite3_prepare_v2(db, "SELECT id FROM perfis ORDER BY id;", -1, &stmt, NULL) == SQLITE_OK) {
-        while (sqlite3_step(stmt) == SQLITE_ROW) {
-            ids.push_back(sqlite3_column_int(stmt, 0));
-        }
+    if (sqlite3_prepare_v2(db, "SELECT id FROM perfis ORDER BY id;", -1, &stmt, NULL) != SQLITE_OK) {
+        cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
+        return false;
+    }
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        ids.push_back(sqlite3_column_int(stmt, 0));
     }
     sqlite3_finalize(stmt);
 
-    // Ja estao continuos: nada a fazer.
+    // Ja estao continuos? Entao so o contador precisa ser acertado.
     bool continuo = true;
     for (unsigned i = 0; i < ids.size(); i++) {
         if (ids[i] != (int) i + 1) continuo = false;
     }
 
-    if (sqlite3_exec(db, "BEGIN;", NULL, NULL, NULL) != SQLITE_OK) {
-        return false;
-    }
     bool ok = true;
 
     if (!continuo) {
@@ -262,7 +318,9 @@ bool GerenciadorFinanceiro::renumeraIds() {
                               "WHERE name = 'perfis';", NULL, NULL, NULL) == SQLITE_OK;
     }
 
-    sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", NULL, NULL, NULL);
+    if (!ok) {
+        cerr << "[ERRO] Falha ao renumerar os IDs: " << sqlite3_errmsg(db) << endl;
+    }
     return ok;
 }
 
@@ -282,6 +340,8 @@ string GerenciadorFinanceiro::montaHistoricoGastos() {
             if (!historico.empty()) historico += ";";
             historico += to_string(sqlite3_column_double(stmt, 0));
         }
+    } else {
+        cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
     }
     sqlite3_finalize(stmt);
     return historico;

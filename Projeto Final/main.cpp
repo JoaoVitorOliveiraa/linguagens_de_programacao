@@ -181,36 +181,41 @@ string formataNumero(double valor) {
     saida << fixed << setprecision(2) << valor;
     return saida.str();
 }
+
 // ------------------------------------------------------------
-// Funcao auxiliar limparBuffer: limpa o erro do cin e o
-// que sobrou no buffer.
+// Funcao auxiliar leLinha: le uma linha inteira do teclado, sem
+// os espacos e o \r do fim. Se a entrada acabar (Ctrl+Z / Ctrl+D
+// ou arquivo redirecionado), encerra o programa em vez de repetir
+// a pergunta para sempre.
 // ------------------------------------------------------------
-void limparBuffer() {
-    // Fim da entrada (Ctrl+Z / Ctrl+D ou arquivo redirecionado acabou):
-    // encerra em vez de repetir a pergunta para sempre.
-    if (cin.eof()) {
+string leLinha() {
+    string linha;
+    if (!getline(cin, linha)) {
         cout << "\n" << RESET << endl;
         exit(0);
     }
-    cin.clear();
-    cin.ignore(1000, '\n');
+    while (!linha.empty() && isspace((unsigned char) linha[linha.length() - 1])) {
+        linha.erase(linha.length() - 1);
+    }
+    return linha;
 }
 
 // ------------------------------------------------------------
 // Funcao auxiliar lerInteiro: le um inteiro entre minimo e
-// maximo, repetindo se a entrada for invalida.
+// maximo, repetindo se a entrada for invalida. A linha toda tem
+// que ser o numero ("12abc" ou "3 4" sao recusados).
 // ------------------------------------------------------------
 int lerInteiro(const string &mensagem, int minimo, int maximo) {
-    int valor;
     while (true) {
         cout << corTexto << "  " << mensagem << RESET;
-        if (cin >> valor && valor >= minimo && valor <= maximo) {
-            cin.ignore(1000, '\n');
+        istringstream entrada(leLinha());
+        int valor;
+        char sobra;
+        if (entrada >> valor && !(entrada >> sobra) && valor >= minimo && valor <= maximo) {
             return valor;
         }
         cout << VERMELHO << "  [!] Entrada invalida. Digite um numero inteiro entre "
              << formataNumero(minimo) << " e " << formataNumero(maximo) << "." << RESET << endl;
-        limparBuffer();
     }
 }
 
@@ -219,16 +224,16 @@ int lerInteiro(const string &mensagem, int minimo, int maximo) {
 // e maximo, repetindo se a entrada for invalida.
 // ------------------------------------------------------------
 double lerDouble(const string &mensagem, double minimo, double maximo) {
-    double valor;
     while (true) {
         cout << corTexto << "  " << mensagem << RESET;
-        if (cin >> valor && valor >= minimo && valor <= maximo) {
-            cin.ignore(1000, '\n');
+        istringstream entrada(leLinha());
+        double valor;
+        char sobra;
+        if (entrada >> valor && !(entrada >> sobra) && valor >= minimo && valor <= maximo) {
             return valor;
         }
         cout << VERMELHO << "  [!] Entrada invalida. Digite um numero entre "
              << formataNumero(minimo) << " e " << formataNumero(maximo) << "." << RESET << endl;
-        limparBuffer();
     }
 }
 
@@ -238,15 +243,8 @@ double lerDouble(const string &mensagem, double minimo, double maximo) {
 // ------------------------------------------------------------
 string lerMesAno(const string &mensagem) {
     while (true) {
-        string texto;
         cout << corTexto << "  " << mensagem << RESET;
-        if (!getline(cin, texto)) {
-            limparBuffer();      // Fim da entrada: encerra.
-        }
-        // Remove espacos e o \r que sobra em entradas vindas do Windows.
-        while (!texto.empty() && isspace((unsigned char) texto[texto.length() - 1])) {
-            texto.erase(texto.length() - 1);
-        }
+        string texto = leLinha();
 
         size_t barra = texto.find('/');
         bool valido = (barra == 1 || barra == 2) && (texto.length() == barra + 5);
@@ -264,7 +262,6 @@ string lerMesAno(const string &mensagem) {
         cout << VERMELHO << "  [!] Data invalida. Use o formato MM/AAAA (ex: 10/2026)." << RESET << endl;
     }
 }
-
 // ------------------------------------------------------------
 // Funcao auxiliar escolheOpcao: mostra as opcoes numeradas com
 // os nomes em portugues (rotulos) e retorna o valor em ingles

@@ -230,7 +230,7 @@ def prever(dados_str):
         # PREVISAO DA REGRESSAO LINEAR SIMPLES
         # =========================================================
         historico = [float(v) for v in str_historico.split(';') if v.strip() != ""]
-        previsao_rl, coef_a, coef_b = calcular_regressao_linear(historico)
+        previsao_rl, _, _ = calcular_regressao_linear(historico)
 
         if previsao_rl is not None:
             _, tendencia_rl = _texto_tendencia(previsao_rl - historico[-1])

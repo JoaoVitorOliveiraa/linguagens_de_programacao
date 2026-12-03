@@ -39,6 +39,11 @@ private:
 
     // Retorna o erro atual do Python como texto.
     string obtemErroPython();
+
+    // Copia proibida: duas copias dariam Py_DECREF duas vezes nos
+    // mesmos objetos e chamariam Py_Finalize duas vezes.
+    MotorPython(const MotorPython &);
+    MotorPython &operator=(const MotorPython &);
 };
 
 #endif                           // Fim da guarda de inclusao.
