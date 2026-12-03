@@ -26,6 +26,13 @@ ifeq ($(OS), Windows_NT)
     # Pasta de instalacao do Python (MSYS2), usada pelo MotorPython.
     PY_HOME := $(shell $(PYTHON) -c "import sys; print(sys.prefix.replace(chr(92), '/'))")
 
+    # Sem saida: o "python3" do PATH nao e o do MSYS2 (ex.: o atalho da
+    # Microsoft Store em WindowsApps). Para aqui com a dica.
+    ifeq ($(strip $(PY_HOME)),)
+        $(error O comando $(PYTHON) nao respondeu. Coloque C:\msys64\ucrt64\bin no inicio do PATH ou compile no terminal MSYS2 UCRT64)
+    endif
+    $(info Python usado na compilacao: $(PY_HOME))
+
     # O python3-config do MSYS2 e um script de shell e nao roda no
     # PowerShell/cmd (era ele que gerava "O sistema nao pode encontrar
     # o caminho especificado"). O pkg-config funciona nos dois.

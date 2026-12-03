@@ -40,6 +40,9 @@ private:
     // Retorna o erro atual do Python como texto.
     string obtemErroPython();
 
+    // Retorna o erro de importacao com rastro, Python usado e dica.
+    string explicaErroImportacao();
+
     // Copia proibida: duas copias dariam Py_DECREF duas vezes nos
     // mesmos objetos e chamariam Py_Finalize duas vezes.
     MotorPython(const MotorPython &);
