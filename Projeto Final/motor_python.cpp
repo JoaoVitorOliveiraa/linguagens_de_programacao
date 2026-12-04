@@ -11,25 +11,21 @@
 #endif
 
 // ------------------------------------------------------------
-// Construtor: inicializa o Python, coloca a pasta atual no
-// sys.path (motor_preditivo.py) e, se existir, o ambiente
-// virtual .venv da pasta (pacotes instalados pelo pip).
+// Construtor: inicia o Python e coloca a pasta atual e o .venv
+// (se existir) no sys.path.
 // ------------------------------------------------------------
 MotorPython::MotorPython(string modulo, string funcao)
     : nomeModulo(modulo), nomeFuncao(funcao), modulo(NULL), funcao(NULL) {
 
     #if defined(_WIN32) && defined(PYTHON_HOME)
-        // No Windows o Python embutido nao acha a propria instalacao
-        // sozinho. PYTHON_HOME vem do Makefile (sys.prefix do Python
-        // usado na compilacao). Se o usuario ja definiu, nao muda.
+        // PYTHON_HOME vem do Makefile. Sem ele o Python embutido nao
+        // acha a propria instalacao no Windows.
         if (getenv("PYTHONHOME") == NULL) {
             _putenv(("PYTHONHOME=" + string(PYTHON_HOME)).c_str());
         }
 
-        // Coloca a pasta bin do Python (MSYS2) no inicio do PATH. Sem
-        // isso, DLLs de mesmo nome de outros programas que vem antes no
-        // PATH (ex.: libstdc++-6.dll do PostgreSQL) sao carregadas pelo
-        // numpy/scipy/scikit-learn e o Python fecha com erro 0xc0000374.
+        // bin do MSYS2 no inicio do PATH, senao DLLs de outros programas
+        // (ex.: libstdc++-6.dll do PostgreSQL) derrubam o numpy (0xc0000374).
         string pastaBin = string(PYTHON_HOME) + "\\bin";
         for (size_t i = 0; i < pastaBin.size(); i++) {
             if (pastaBin[i] == '/') pastaBin[i] = '\\';
@@ -39,11 +35,8 @@ MotorPython::MotorPython(string modulo, string funcao)
                           (pathAtual != NULL ? pathAtual : "");
         _putenv(novoPath.c_str());
 
-        // Desde o Python 3.8 os modulos .pyd (ex.: binascii) nao procuram
-        // suas DLLs (ex.: zlib1.dll) no PATH, so na pasta do executavel e
-        // nas pastas de AddDllDirectory. Como o programa.exe nao fica na
-        // pasta do Python, a pasta bin e registrada aqui (o mesmo que
-        // os.add_dll_directory faz no Python).
+        // Python 3.8+: os .pyd nao buscam DLLs no PATH (erro do binascii),
+        // entao registra a pasta bin aqui.
         DWORD atributos = GetFileAttributesA(pastaBin.c_str());
         if (atributos == INVALID_FILE_ATTRIBUTES || !(atributos & FILE_ATTRIBUTE_DIRECTORY)) {
             cerr << "[ERRO] A pasta do Python usada na compilacao nao existe neste computador:\n"
@@ -68,7 +61,7 @@ MotorPython::MotorPython(string modulo, string funcao)
         exit(1);
     }
 
-    // sys.path e referencia emprestada (sem Py_DECREF).
+    // Referencia emprestada (sem Py_DECREF).
     PyObject *sysPath = PySys_GetObject("path");
     PyObject *diretorio = PyUnicode_FromString(".");
     if (sysPath != NULL && diretorio != NULL) {
@@ -76,8 +69,7 @@ MotorPython::MotorPython(string modulo, string funcao)
     }
     Py_XDECREF(diretorio);
 
-    // Pacotes do ambiente virtual .venv (Linux: lib/pythonX.Y, Windows: Lib),
-    // colocados antes dos pacotes do sistema.
+    // Pacotes do .venv vem antes dos do sistema.
     PyRun_SimpleString(
         "import glob, site, sys\n"
         "for p in glob.glob('.venv/lib/python%d.%d/site-packages' % sys.version_info[:2])"
@@ -97,8 +89,7 @@ MotorPython::~MotorPython() {
 }
 
 // ------------------------------------------------------------
-// obtemErroPython: retorna o erro do Python como texto
-// ("Tipo: mensagem") e limpa o erro.
+// obtemErroPython: erro atual como "Tipo: mensagem" (e limpa o erro).
 // ------------------------------------------------------------
 string MotorPython::obtemErroPython() {
     if (!PyErr_Occurred()) {
@@ -133,18 +124,15 @@ string MotorPython::obtemErroPython() {
 }
 
 // ------------------------------------------------------------
-// explicaErroImportacao: monta a mensagem de uma falha no import
-// com o erro real do Python, o rastro (traceback), o Python que
-// esta embutido e uma dica de correcao conforme o tipo do erro.
-// Limpa o erro.
+// explicaErroImportacao: mensagem de erro do import, com traceback,
+// Python embutido e uma dica. Limpa o erro.
 // ------------------------------------------------------------
 string MotorPython::explicaErroImportacao() {
     if (!PyErr_Occurred()) {
         return "erro desconhecido";
     }
 
-    // O tipo do erro decide a dica. ModuleNotFoundError e filho de
-    // ImportError, entao e testado primeiro.
+    // ModuleNotFoundError herda de ImportError: testa ele primeiro.
     bool faltaModulo = PyErr_ExceptionMatches(PyExc_ModuleNotFoundError);
     bool erroImport = PyErr_ExceptionMatches(PyExc_ImportError);
 
@@ -163,7 +151,7 @@ string MotorPython::explicaErroImportacao() {
         PyErr_Clear();
     }
 
-    // Rastro completo pelo modulo traceback; se falhar, so "Tipo: mensagem".
+    // Traceback completo; se falhar, so "Tipo: mensagem".
     string detalhe;
     PyObject *modTraceback = PyImport_ImportModule("traceback");
     if (modTraceback != NULL) {
@@ -231,8 +219,7 @@ string MotorPython::explicaErroImportacao() {
 }
 
 // ------------------------------------------------------------
-// carregaModulo: importa o modulo e pega a funcao prever.
-// So roda na primeira previsao.
+// carregaModulo: importa o modulo e pega prever (na primeira previsao).
 // ------------------------------------------------------------
 void MotorPython::carregaModulo() {
     if (funcao != NULL) {
@@ -258,8 +245,7 @@ void MotorPython::carregaModulo() {
 }
 
 // ------------------------------------------------------------
-// prever: chama prever(dados_str) no Python e retorna o
-// texto devolvido.
+// prever: chama prever(dados_str) e retorna o relatorio.
 // ------------------------------------------------------------
 string MotorPython::prever(string dados) {
     carregaModulo();

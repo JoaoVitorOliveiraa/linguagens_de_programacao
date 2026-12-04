@@ -1,16 +1,8 @@
 # ============================================================
 # Arquivo:   motor_preditivo.py
-# Descricao: Modulo chamado pelo C++ (Python C API). Recebe
-#            os dados do perfil e o historico de gastos,
-#            calcula a Regressao Linear Simples (y = ax + b) e a
-#            previsao do modelo de ML e retorna o comparativo.
-#
-# String recebida: "campos do perfil|gasto1;gasto2;..."
-#   Simplificado (5 campos): renda,gasto,score,categoria,estresse
-#   Detalhado (19 campos): os 5 acima, savings_rate, budget_goal,
-#   cenario, endividamento, emprestimo, investimento, assinaturas,
-#   reserva, transacoes, tipo_renda, aluguel, fluxo_caixa,
-#   advice_score, fraud_flag
+# Descricao: Chamado pelo C++. Compara a Regressao Linear
+#            Simples com o modelo de ML.
+# Entrada: "campos do perfil|gasto1;gasto2;..." (5 ou 19 campos)
 # ============================================================
 
 import os
@@ -69,9 +61,8 @@ QTD_CAMPOS_SIMPLIFICADO = 5
 QTD_CAMPOS_DETALHADO = 19
 
 
-# Regressao Linear Simples (minimos quadrados): x = 1..n e o
-# mes e y o gasto. Retorna a previsao para x = n + 1, a e b.
-# Com menos de 2 meses retorna None.
+# Regressao Linear Simples (x = mes, y = gasto). Retorna a previsao
+# do proximo mes, a e b (None com menos de 2 meses).
 def calcular_regressao_linear(historico_gastos):
     n = len(historico_gastos)
     if n < 2:
@@ -95,8 +86,7 @@ def calcular_regressao_linear(historico_gastos):
     return previsao_rl, float(a), float(b)
 
 
-# Modo simplificado: estima pela renda os dados que faltam
-# (ex: endividamento de 30%).
+# Modo simplificado: estima o que falta a partir da renda.
 def _estimar_perfil_simplificado(renda, score, categoria, estresse):
     return {
         'monthly_income': renda,
@@ -120,8 +110,7 @@ def _estimar_perfil_simplificado(renda, score, categoria, estresse):
     }
 
 
-# Monta o DataFrame com as features do modelo a partir dos
-# campos recebidos. Retorna o DataFrame e o gasto atual.
+# Retorna o DataFrame do modelo e o gasto atual.
 def _montar_perfil(partes):
     renda = float(partes[0])
     gasto_atual = float(partes[1])
@@ -156,8 +145,7 @@ def _montar_perfil(partes):
     return pd.DataFrame([perfil]), gasto_atual
 
 
-# Confere se as categorias existem nos encoders. Retorna a
-# mensagem de erro ou None.
+# Confere as categorias nos encoders. Retorna o erro ou None.
 def _validar_categorias(dados):
     for coluna, categorias in zip(COLS_NOMINAIS, ENCODER.categories_):
         valor = dados.at[0, coluna]
@@ -199,8 +187,7 @@ def _texto_tendencia(diferenca):
     return "ESTAVEL", "ESTAVEL (R$ 0.00)"
 
 
-# Funcao chamada pelo C++. Recebe a string com os dados e
-# retorna o relatorio. Erros voltam como texto "[ERRO] ...".
+# Chamada pelo C++. Erros voltam como "[ERRO] ...".
 def prever(dados_str):
     if MODELO is None:
         return f"  [ERRO] Nao foi possivel carregar o modelo/transformadores. Detalhe: {ERRO_CARREGAMENTO}"
@@ -220,15 +207,11 @@ def prever(dados_str):
         if erro is not None:
             return f"  [ERRO] {erro}"
 
-        # =========================================================
-        # PREVISAO DO MODELO DE ML
-        # =========================================================
+        # Previsao do ML
         previsao_ml = _prever_ml(dados)
         tendencia_curta, tendencia_ml = _texto_tendencia(previsao_ml - gasto_atual)
 
-        # =========================================================
-        # PREVISAO DA REGRESSAO LINEAR SIMPLES
-        # =========================================================
+        # Previsao da Regressao Linear
         historico = [float(v) for v in str_historico.split(';') if v.strip() != ""]
         previsao_rl, _, _ = calcular_regressao_linear(historico)
 
@@ -247,9 +230,7 @@ def prever(dados_str):
             )
             resumo_rl = "N/D"
 
-        # =========================================================
-        # RELATORIO
-        # =========================================================
+        # Relatorio
         modo = "Simplificado" if len(partes) == QTD_CAMPOS_SIMPLIFICADO else "Detalhado"
         relatorio = (
             "  ======================================================================\n"

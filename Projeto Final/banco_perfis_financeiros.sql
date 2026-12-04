@@ -1,14 +1,9 @@
 -- ============================================================
 -- Arquivo: banco_perfis_financeiros.sql
--- Descricao: Tabela "perfis" do banco SQLite. O programa cria
---            a mesma tabela ao abrir financas.db. Para criar
---            manualmente: sqlite3 financas.db < banco_perfis_financeiros.sql
---
--- Simplificado (tipo 'S'): preenche mes_ano, renda, score,
--- nivel_estresse, categoria e gasto_total. As outras colunas
--- ficam NULL (o Python estima esses valores na previsao).
--- Detalhado (tipo 'D'): preenche todas as colunas.
--- Os CHECK valem para dados novos; NULL passa em todos eles.
+-- Descricao: Tabela "perfis" (o programa tambem cria ao abrir).
+-- Uso: sqlite3 financas.db < banco_perfis_financeiros.sql
+-- No simplificado ('S') so os 5 dados principais sao gravados;
+-- o resto fica NULL.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS perfis (

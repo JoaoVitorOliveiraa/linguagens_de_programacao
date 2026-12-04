@@ -15,11 +15,7 @@ from sklearn.model_selection import GridSearchCV, KFold, cross_val_score
 # =====================================================================
 
 def mostrar_grafico():
-    """
-    Exibe a figura atual. Quando o Matplotlib está sem janela (backend
-    'agg', usado pelo 'make modelo' para não travar o terminal), apenas
-    fecha a figura, evitando o aviso "cannot show the figure".
-    """
+    """Mostra a figura atual (sem janela, só fecha)."""
     if plt.get_backend().lower() == 'agg':
         plt.close()
     else:
@@ -27,15 +23,7 @@ def mostrar_grafico():
 
 
 def mostrar_figura_rolavel(fig, titulo="Figura"):
-    """
-    Mostra uma figura alta no tamanho real, dentro de uma janela com barra
-    de rolagem vertical (e rolagem pela roda do mouse). Assim a figura não
-    é espremida para caber na altura da tela.
-
-    A figura deve ser criada com matplotlib.figure.Figure (e não com
-    plt.figure), para não abrir também uma janela do pyplot.
-    Sem backend de janela (ex.: 'agg'), a função não faz nada.
-    """
+    """Exibe a figura em uma janela com rolagem vertical."""
     if plt.get_backend().lower() == 'agg':
         return
 
@@ -45,7 +33,7 @@ def mostrar_figura_rolavel(fig, titulo="Figura"):
     janela = tk.Tk()
     janela.title(titulo)
 
-    # Área rolável: um Canvas do Tk com uma barra de rolagem vertical.
+    # Área com barra de rolagem.
     area = tk.Canvas(janela, highlightthickness=0)
     barra = tk.Scrollbar(janela, orient="vertical", command=area.yview)
     area.configure(yscrollcommand=barra.set)
@@ -69,28 +57,20 @@ def mostrar_figura_rolavel(fig, titulo="Figura"):
     altura = min(widget.winfo_reqheight(), janela.winfo_screenheight() - 120)
     janela.geometry(f"{largura}x{altura}+20+20")
 
-    # Roda do mouse rola a figura (Windows/Mac: <MouseWheel>; Linux: botões 4/5).
+    # Rolagem pela roda do mouse.
     janela.bind_all("<MouseWheel>",
                     lambda e: area.yview_scroll(int(-e.delta / 120) or (-1 if e.delta > 0 else 1), "units"))
     janela.bind_all("<Button-4>", lambda e: area.yview_scroll(-1, "units"))
     janela.bind_all("<Button-5>", lambda e: area.yview_scroll(1, "units"))
 
-    # Fechar a janela encerra o laço e o treinamento continua.
+    # Fechou a janela, o treinamento continua.
     janela.protocol("WM_DELETE_WINDOW", janela.quit)
     janela.mainloop()
     janela.destroy()
 
 
 def show_correlations(data, target, columns=False):
-    """
-    Exibe coeficientes de Pearson e Kendall Tau com p-values
-    entre as colunas fornecidas e o alvo 'target'.
-    
-    Parâmetros:
-    - data: DataFrame com os dados.
-    - target: string com o nome da coluna alvo.
-    - columns: lista de colunas a analisar (opcional). Se False, usa todas.
-    """
+    """Correlação (Pearson, Kendall e Spearman) de cada coluna com o alvo."""
     
     if columns:
         columns_list = columns
@@ -123,14 +103,14 @@ def show_correlation_matrix(data, method='spearman'):
     plt.figure(figsize=(12, 12))
     heatmap = sns.heatmap(
         corr_matrix,
-        annot=True,            # Mostra valores nas células
-        fmt=".2f",             # Formato com 2 casas decimais
-        cmap='coolwarm',       # Mapa de cores (azul-quente)
-        center=0,              # Centraliza o branco no 0
-        vmin=-1,               # Valor mínimo da escala
-        vmax=1,                # Valor máximo da escala
-        linewidths=.5,         # Largura das linhas entre células
-        square=True            # Mantém as células quadradas
+        annot=True,
+        fmt=".2f",
+        cmap='coolwarm',
+        center=0,
+        vmin=-1,
+        vmax=1,
+        linewidths=.5,
+        square=True
     )
     
     # Ajustando título e labels.
@@ -147,22 +127,15 @@ def show_correlation_matrix(data, method='spearman'):
     
     
 def exibir_histogramas(df, bins=30, n_colunas_grade=3, colunas=None):
-    """
-    Função que:
-        -Exibe um histograma para cada coluna numérica de um DataFrame
-        -Organiza todos os histogramas em uma única figura
-        -Ajusta dinamicamente o layout com base no número de colunas
-    """
+    """Histogramas das colunas numéricas, numa figura só."""
     
-    # Se o usuário não fornecer colunas, seleciona todas as colunas numéricas automaticamente.
+    # Sem colunas, usa todas as numéricas.
     if colunas is None:
         colunas = df.select_dtypes(include=np.number).columns.tolist()
 
     n_colunas_plotadas = len(colunas)
     n_linhas_grade = int(np.ceil(n_colunas_plotadas / n_colunas_grade))
 
-    # Figure (e não plt.figure): a figura é exibida no tamanho real numa
-    # janela com rolagem, em vez de ser espremida na altura da tela.
     from matplotlib.figure import Figure
     fig = Figure(figsize=(6 * n_colunas_grade, 4 * n_linhas_grade), dpi=90)
 
@@ -177,19 +150,11 @@ def exibir_histogramas(df, bins=30, n_colunas_grade=3, colunas=None):
 
 
 def aplicar_pca(X_train, X_test, n_componentes=0.95):
-    """
-    Aplica PCA no conjunto de treino e transforma o treino e o teste.
-    Gera gráficos de variância explicada para análise.
-
-    Retorna:
-    - X_train_pca: dados de treino transformados
-    - X_test_pca: dados de teste transformados
-    - modelo_pca: o objeto PCA ajustado
-    """
-    # 1. Instancia e treina o PCA APENAS no treino
+    """PCA ajustado no treino. Mostra os gráficos de variância explicada."""
+    # 1. Fit só no treino
     pca = PCA(n_components=n_componentes)
     X_train_pca = pca.fit_transform(X_train)
-    X_test_pca = pca.transform(X_test) # Apenas transforma o teste
+    X_test_pca = pca.transform(X_test)
 
     var_explicada = pca.explained_variance_ratio_
 
@@ -210,7 +175,7 @@ def aplicar_pca(X_train, X_test, n_componentes=0.95):
     plt.xlabel('Número de componentes do PCA')
     plt.title('Soma acumulada da variância explicada')
     plt.grid(True)
-    plt.axhline(y=0.95, color='r', linestyle='--', label='95% de variância') # Linha de referência
+    plt.axhline(y=0.95, color='r', linestyle='--', label='95% de variância')
     plt.legend()
     mostrar_grafico()
 
@@ -220,43 +185,8 @@ def aplicar_pca(X_train, X_test, n_componentes=0.95):
 def otimizar_e_comparar_modelos(configuracoes, X_train, y_train, X_test, y_test,
                                  cv_folds=5, scoring='neg_root_mean_squared_error'):
     """
-    Otimiza hiperparâmetros de vários modelos via GridSearchCV + K-Fold,
-    re-treina o melhor estimador de cada um no conjunto completo de treino,
-    avalia no teste e exibe uma tabela comparativa final.
-
-    Parâmetros
-    ----------
-    configuracoes : dict
-        Dicionário no formato:
-        {
-            "Nome do Modelo": {
-                "modelo": estimator (ou Pipeline),
-                "grade": {param: [valores]}  # {} se não houver o que otimizar
-            },
-            ...
-        }
-    X_train, y_train : arrays
-        Conjunto de treino JÁ transformado (PCA incluído, se for o caso).
-    X_test, y_test : arrays
-        Conjunto de teste, usado só para avaliação final.
-    cv_folds : int
-        Número de folds da validação cruzada.
-    scoring : str
-        Métrica de avaliação (padrão: RMSE negativo, porque sklearn maximiza).
-
-    Retorna
-    -------
-    dict : resultados no formato
-        {
-            "Nome do Modelo": {
-                "melhor_modelo": estimator,
-                "melhores_params": dict,
-                "rmse_cv": float,
-                "rmse_teste": float,
-                "r2_teste": float,
-            },
-            ...
-        }
+    GridSearchCV + K-Fold em cada modelo, avalia no teste e mostra a tabela.
+    configuracoes: {"Nome": {"modelo": ..., "grade": {param: [valores]}}}
     """
 
     cv = KFold(n_splits=cv_folds, shuffle=True, random_state=30)
@@ -266,16 +196,14 @@ def otimizar_e_comparar_modelos(configuracoes, X_train, y_train, X_test, y_test,
     print("OTIMIZAÇÃO DE HIPERPARÂMETROS")
     print(" ")
 
-    # -----------------------------------------------------------------
-    # 1) Loop de otimização + treino final.
-    # -----------------------------------------------------------------
+    # 1) Otimização e treino final.
     for nome, cfg in configuracoes.items():
         modelo = cfg["modelo"]
         grade = cfg["grade"]
 
         print(f"[{nome}]")
 
-        # Caso especial: modelo sem hiperparâmetros (ex: LinearRegression)
+        # Sem grade (ex: LinearRegression)
         if not grade:
             print("  - Sem hiperparâmetros — treinando direto.")
             modelo.fit(X_train, y_train)
@@ -297,7 +225,7 @@ def otimizar_e_comparar_modelos(configuracoes, X_train, y_train, X_test, y_test,
                 scoring=scoring,
                 n_jobs=-1,
                 verbose=0,
-                refit=True,   # re-treina o melhor no dataset completo de treino
+                refit=True,
             )
             grid.fit(X_train, y_train)
 
@@ -305,7 +233,7 @@ def otimizar_e_comparar_modelos(configuracoes, X_train, y_train, X_test, y_test,
             melhores_params = grid.best_params_
             rmse_cv = -grid.best_score_
 
-        # Avaliação final no conjunto de teste
+        # Avaliação no teste
         previsoes = melhor_modelo.predict(X_test)
         rmse_teste = np.sqrt(mean_squared_error(y_test, previsoes))
         r2_teste = r2_score(y_test, previsoes)
@@ -324,9 +252,7 @@ def otimizar_e_comparar_modelos(configuracoes, X_train, y_train, X_test, y_test,
         print(f"  - R²   (teste):    {r2_teste:.4f}")
         print(" ")
 
-    # -----------------------------------------------------------------
-    # 2) Tabela comparativa final.
-    # -----------------------------------------------------------------
+    # 2) Tabela comparativa.
     ordenados = sorted(resultados.items(), key=lambda x: x[1]["rmse_teste"])
 
     print(" ")

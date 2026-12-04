@@ -1,7 +1,6 @@
 // ============================================================
 // Arquivo: gerenciador_financeiro.cpp
 // Descricao: Implementacao da classe GerenciadorFinanceiro.
-//            As consultas usam sqlite3_prepare_v2 e bind.
 // ============================================================
 
 #include <cstdlib>
@@ -25,8 +24,7 @@ static string textoColuna(sqlite3_stmt *stmt, int coluna) {
 }
 
 // ------------------------------------------------------------
-// Construtor: abre o banco e cria a tabela. Se falhar,
-// encerra o programa.
+// Construtor: abre o banco e cria a tabela (encerra se falhar).
 // ------------------------------------------------------------
 GerenciadorFinanceiro::GerenciadorFinanceiro(string nome) : db(NULL), nomeBanco(nome) {
     if (sqlite3_open(nomeBanco.c_str(), &db) != SQLITE_OK) {
@@ -111,9 +109,7 @@ bool GerenciadorFinanceiro::inserePerfil(const PerfilFinanceiro &p) {
     rc |= sqlite3_bind_text(stmt, 7, p.getCategoria().c_str(), -1, SQLITE_TRANSIENT);
     rc |= sqlite3_bind_double(stmt, 8, p.getGastoTotal());
 
-    // Campos so do cadastro detalhado. No simplificado ficam NULL
-    // (o Python estima esses valores na hora da previsao), para nao
-    // gravar um 0 que pareceria um dado real.
+    // Campos so do detalhado. No simplificado ficam NULL (o Python estima).
     if (p.getTipo() == 'D') {
         rc |= sqlite3_bind_text(stmt, 5, p.getTipoRenda().c_str(), -1, SQLITE_TRANSIENT);
         rc |= sqlite3_bind_double(stmt, 9, p.getTaxaEndividamento());
@@ -223,10 +219,8 @@ bool GerenciadorFinanceiro::buscaPerfil(int id, PerfilFinanceiro &perfil) {
 }
 
 // ------------------------------------------------------------
-// excluiPerfil: remove o perfil pelo ID e renumera os seguintes
-// (o ID apagado e preenchido). A exclusao e a renumeracao ficam
-// na mesma transacao: ou as duas acontecem, ou nenhuma. Retorna
-// false se o ID nao existir ou se der erro no banco.
+// excluiPerfil: remove pelo ID e renumera os seguintes, numa
+// transacao so. Retorna false se o ID nao existir ou der erro.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::excluiPerfil(int id) {
     if (sqlite3_exec(db, "BEGIN;", NULL, NULL, NULL) != SQLITE_OK) {
@@ -254,8 +248,7 @@ bool GerenciadorFinanceiro::excluiPerfil(int id) {
 }
 
 // ------------------------------------------------------------
-// arrumaIds: chamado ao abrir o banco. Bancos antigos podem ter
-// buracos nos IDs; renumera numa transacao.
+// arrumaIds: tira os buracos nos IDs ao abrir o banco.
 // ------------------------------------------------------------
 void GerenciadorFinanceiro::arrumaIds() {
     if (sqlite3_exec(db, "BEGIN;", NULL, NULL, NULL) != SQLITE_OK) {
@@ -267,10 +260,8 @@ void GerenciadorFinanceiro::arrumaIds() {
 }
 
 // ------------------------------------------------------------
-// renumeraIds: deixa os IDs continuos (1, 2, ..., N), mantendo
-// a ordem atual, e acerta o contador do AUTOINCREMENT para que
-// o proximo cadastro receba N + 1. Deve ser chamada dentro de
-// uma transacao (BEGIN ... COMMIT), aberta por quem chama.
+// renumeraIds: deixa os IDs como 1..N e acerta o AUTOINCREMENT.
+// Tem que ser chamada dentro de uma transacao.
 // ------------------------------------------------------------
 bool GerenciadorFinanceiro::renumeraIds() {
     // IDs atuais em ordem crescente.
@@ -294,8 +285,7 @@ bool GerenciadorFinanceiro::renumeraIds() {
     bool ok = true;
 
     if (!continuo) {
-        // 1o passo: cada ID vira o novo numero, negativo (evita
-        // colisao com IDs que ainda nao foram trocados).
+        // 1o passo: novo ID negativo, para nao colidir.
         stmt = NULL;
         ok = sqlite3_prepare_v2(db, "UPDATE perfis SET id = ? WHERE id = ?;", -1, &stmt, NULL) == SQLITE_OK;
         for (unsigned i = 0; ok && i < ids.size(); i++) {
@@ -325,8 +315,7 @@ bool GerenciadorFinanceiro::renumeraIds() {
 }
 
 // ------------------------------------------------------------
-// montaHistoricoGastos: gastos de todos os perfis ordenados
-// por ano e mes, separados por ';' (usado na regressao).
+// montaHistoricoGastos: gastos por ordem de mes/ano, separados por ';'.
 // ------------------------------------------------------------
 string GerenciadorFinanceiro::montaHistoricoGastos() {
     string historico = "";
