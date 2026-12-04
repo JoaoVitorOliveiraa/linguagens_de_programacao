@@ -149,20 +149,21 @@ LIMPEZA
         make clean
 
 Para recomeçar com o banco vazio, apague o arquivo financas.db.
-Se você tinha um financas.db de uma versão anterior do
-programa, apague-o, pois os nomes das colunas mudaram.
+Um financas.db de versão anterior (sem a coluna cliente)
+ganha a coluna ao abrir, com os registros antigos no
+"Cliente 1". Para começar limpo, apague o arquivo.
 
 ------------------------------------------------------------
 MENU
 ------------------------------------------------------------
 
     1 - Cadastrar perfil (simplificado)
-          mês/ano, renda, gasto do mês, score, categoria e
+          cliente (nome ou código), mês/ano, renda, gasto do mês, score, categoria e
           nível de estresse. As demais features são estimadas
           pelo Python a partir da renda (ex.: endividamento
           padrão de 30%, aluguel de 30% da renda).
     2 - Cadastrar perfil (detalhado)
-          as 19 entradas do modelo, divididas nos blocos
+          cliente, mês/ano e as 19 entradas do modelo, divididas nos blocos
           Perfil do Cliente, Dívidas e Custos Fixos e
           Comportamento Financeiro.
     3 - Listar perfis cadastrados (tabela)
@@ -175,17 +176,30 @@ OBSERVAÇÕES E JUSTIFICATIVAS
 ------------------------------------------------------------
 
     - Formato da string C++ -> Python:
-        "<features separadas por vírgula>|<gastos separados por ;>"
-      Exemplo (simplificado): "4500.0,3000.0,700.0,Rent,Low|2800;2950;3000"
+        "<features separadas por vírgula>|<mes:gasto separados por ;>"
+      Exemplo (simplificado): "4500.0,3000.0,700.0,Rent,Low|24301:2800;24302:2950;24303:3000"
+      (mes = ano*12 + mês, ex.: 01/2025 -> 24301)
       O modo detalhado envia 19 campos antes do "|". O Python
       devolve o relatório como string, terminando com a linha
       "RL: 3200.50 | ML: 3100.20 | Tendencia: Queda".
 
     - Regressão Linear Simples (y = ax + b):
-      calculada no Python por mínimos quadrados sobre o gasto
-      total de todos os perfis, em ordem cronológica de mês/ano
-      (x = 1..n). A previsão é o ponto x = n + 1. São
-      necessários pelo menos 2 perfis cadastrados.
+      calculada no Python por mínimos quadrados sobre o
+      histórico do próprio cliente do perfil escolhido: os
+      gastos dele em ordem de mês/ano, até o mês do perfil.
+      Perfis de outros clientes não entram na reta. O x é o
+      mês contado a partir do primeiro mês do cliente (x = 1),
+      então meses pulados ficam com o espaço certo na reta. A
+      previsão é o mês seguinte ao do perfil. O cliente precisa
+      de pelo menos 2 meses cadastrados; com 1 mês só, a RL
+      aparece como indisponível e só o ML é mostrado.
+
+    - Cliente:
+      cada perfil é um cliente em um mês. O ID identifica o
+      registro (a linha da tabela), não o cliente; por isso a
+      tabela tem a coluna "cliente". O mesmo cliente não pode
+      ter dois perfis no mesmo mês. A comparação do nome do
+      cliente ignora maiúsculas/minúsculas.
 
     - Machine Learning:
       o perfil passa pelo mesmo pré-processamento do

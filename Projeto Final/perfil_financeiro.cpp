@@ -9,7 +9,7 @@
 // Construtor padrao.
 // ------------------------------------------------------------
 PerfilFinanceiro::PerfilFinanceiro()
-    : id(-1), mesAno("01/2026"), tipo('S'),
+    : id(-1), cliente(""), mesAno("01/2026"), tipo('S'),
       renda(0.0), score(0.0), tipoRenda("Salary"), nivelEstresse("Low"), categoria("Rent"),
       gastoTotal(0.0), taxaEndividamento(0.0), pagamentoEmprestimo(0.0), aluguel(0.0),
       valorInvestido(0.0), fundoEmergencia(0.0), qtdAssinaturas(0), qtdTransacoes(0),
@@ -52,6 +52,7 @@ double PerfilFinanceiro::verificaNaoNegativo(double valor, string campo) const {
 // Metodos get
 // ------------------------------------------------------------
 int PerfilFinanceiro::getId() const { return id; }
+string PerfilFinanceiro::getCliente() const { return cliente; }
 string PerfilFinanceiro::getMesAno() const { return mesAno; }
 char PerfilFinanceiro::getTipo() const { return tipo; }
 
@@ -81,6 +82,7 @@ int PerfilFinanceiro::getFlagFraude() const { return flagFraude; }
 // Metodos set
 // ------------------------------------------------------------
 void PerfilFinanceiro::setId(int novoId) { id = novoId; }
+void PerfilFinanceiro::setCliente(string novoCliente) { cliente = novoCliente; }
 void PerfilFinanceiro::setMesAno(string novoMesAno) { mesAno = novoMesAno; }
 
 void PerfilFinanceiro::setTipo(char novoTipo) {

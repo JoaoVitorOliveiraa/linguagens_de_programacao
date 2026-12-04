@@ -29,7 +29,11 @@ public:
     bool buscaPerfil(int, PerfilFinanceiro &);
     bool excluiPerfil(int);
 
-    // Monta "dados do perfil|gasto1;gasto2;..." para o Python.
+    // true se o cliente ja tem perfil no mes/ano.
+    bool existeMes(string, string);
+
+    // Monta "dados do perfil|mes1:gasto1;mes2:gasto2;..." para o Python
+    // (historico so do cliente do perfil).
     // Retorna false se o ID nao existir.
     bool buscaDadosPrevisao(int, string &);
 
@@ -48,8 +52,8 @@ private:
     GerenciadorFinanceiro(const GerenciadorFinanceiro &);
     GerenciadorFinanceiro &operator=(const GerenciadorFinanceiro &);
 
-    // Gastos de todos os perfis em ordem de mes/ano.
-    string montaHistoricoGastos();
+    // Gastos do mesmo cliente ate o mes do perfil, em ordem de mes/ano.
+    string montaHistoricoGastos(const PerfilFinanceiro &);
 
     // Le uma linha do SELECT e cria o perfil.
     PerfilFinanceiro lePerfil(sqlite3_stmt *);

@@ -393,11 +393,11 @@ opção:
 \toprule
 \textbf{Opção} & \textbf{O que acontece} \\
 \midrule
-1 & \cod{lePerfilSimplificado()} lê mês/ano, renda, gasto, score,
+1 & \cod{lePerfilSimplificado()} lê cliente, mês/ano, renda, gasto, score,
     categoria e nível de estresse; \cod{inserePerfil} grava. \\
-2 & \cod{lePerfilDetalhado()} lê mês/ano e as 19 entradas em três
+2 & \cod{lePerfilDetalhado()} lê cliente, mês/ano e as 19 entradas em três
     blocos; \cod{inserePerfil} grava. \\
-3 & \cod{buscaPerfis} + \cod{imprimePerfis}: tabela com ID, mês/ano,
+3 & \cod{buscaPerfis} + \cod{imprimePerfis}: tabela com ID, cliente, mês/ano,
     tipo, renda, gasto, score, categoria e estresse. \\
 4 & Lê o ID e chama \cod{excluiPerfil}; mostra se o perfil não
     existia. \\
@@ -454,8 +454,10 @@ aparecerem corretamente.
 % ============================================================
 
 O banco é o arquivo \cod{financas.db}, criado na primeira execução. A
-tabela \cod{perfis} tem 22 colunas: \cod{id}, \cod{mes\_ano},
-\cod{tipo} e as 19 features. Os nomes das colunas estão em português;
+tabela \cod{perfis} tem 23 colunas: \cod{id}, \cod{cliente},
+\cod{mes\_ano}, \cod{tipo} e as 19 features. O \cod{id} identifica o
+registro; os meses de um mesmo cliente são ligados pela coluna
+\cod{cliente}. Os nomes das colunas estão em português;
 os valores de texto (categorias etc.) ficam em inglês.
 
 \begin{center}
@@ -465,6 +467,7 @@ os valores de texto (categorias etc.) ficam em inglês.
 \textbf{Coluna} & \textbf{Tipo} & \textbf{Modo} & \textbf{Restrição} \\
 \midrule
 \cod{id} & INTEGER & ambos & \cod{PRIMARY KEY AUTOINCREMENT} \\
+\cod{cliente} & TEXT & ambos & \cod{NOT NULL}; um perfil por mês por cliente \\
 \cod{mes\_ano} & TEXT & ambos & \cod{NOT NULL}, formato \cod{\_\_/\_\_\_\_} \\
 \cod{tipo} & TEXT & ambos & \cod{'S'} ou \cod{'D'} \\
 \cod{renda} & REAL & ambos & $\geq 0$ \\
@@ -518,15 +521,17 @@ o arquivo.
     \item os dados do perfil escolhido, vindos de
           \cod{getDadosFormatados()} (5 ou 19 campos separados por
           vírgula);
-    \item o histórico de gastos de \textbf{todos} os perfis, em ordem
-          de ano e mês, separados por \cod{;}
-          (\cod{montaHistoricoGastos}).
+    \item o histórico de gastos do \textbf{mesmo cliente} do perfil,
+          até o mês dele, em ordem de ano e mês, como pares
+          \cod{mes:gasto} separados por \cod{;}
+          (\cod{montaHistoricoGastos}). O \cod{mes} é
+          $12\cdot\text{ano} + \text{mês}$.
 \end{enumerate}
 
 Exemplo de um perfil simplificado com três meses cadastrados:
 
 \begin{lstlisting}
-4500.000000,3000.000000,700.000000,Rent,Low|2800.000000;2950.000000;3000.000000
+4500.000000,3000.000000,700.000000,Rent,Low|24301:2800.000000;24302:2950.000000;24303:3000.000000
 \end{lstlisting}
 
 O Python devolve o relatório pronto, como texto de várias linhas. A
@@ -600,8 +605,11 @@ tipo de renda / cenário / fluxo & \cod{Salary} / \cod{normal} / \cod{Positive} 
 \subsection{Regressão Linear Simples}
 
 \cod{calcular\_regressao\_linear} usa o método dos mínimos quadrados.
-Os gastos do histórico são os valores $y_1, \ldots, y_n$ e o eixo $x$
-é a posição do mês ($x = 1, 2, \ldots, n$):
+Os pontos da reta são só do cliente do perfil escolhido (o ID é do
+registro, não do cliente; quem agrupa os meses é a coluna
+\cod{cliente}). Os gastos dele são $y_1, \ldots, y_n$ e $x_i$ é o mês
+contado a partir do primeiro mês do cliente ($x_1 = 1$; um mês pulado
+deixa um buraco em $x$):
 
 \[
 a = \frac{n\sum x_i y_i - \sum x_i \sum y_i}{n\sum x_i^2 - \left(\sum x_i\right)^2},
@@ -609,9 +617,10 @@ a = \frac{n\sum x_i y_i - \sum x_i \sum y_i}{n\sum x_i^2 - \left(\sum x_i\right)
 b = \frac{\sum y_i - a\sum x_i}{n}
 \]
 
-A previsão é o ponto seguinte da reta, $\hat{y} = a(n+1) + b$
-(limitado a no mínimo zero). São necessários pelo menos 2 perfis; com
-menos, o relatório mostra ``Indisponível''. A tendência da regressão
+A previsão é o mês seguinte ao do perfil, $\hat{y} = a(x_n+1) + b$
+(limitado a no mínimo zero). O cliente precisa de pelo menos 2 meses;
+com um só não dá para traçar a reta e o relatório mostra
+``Indisponível'' (o ML continua funcionando). A tendência da regressão
 compara a previsão com o último gasto do histórico.
 
 \subsection{Previsão do modelo de ML}
@@ -771,11 +780,6 @@ Para começar com o banco vazio, basta apagar o \cod{financas.db}.
 \begin{itemize}
     \item \textbf{Modelo de ML:} $R^2 \approx 0$ no teste; a previsão
           fica sempre perto da média do dataset.
-    \item \textbf{Histórico único:} a tabela não tem a coluna
-          ``cliente''. A Regressão Linear usa o gasto de todos os
-          perfis como uma única série no tempo; perfis de clientes
-          diferentes, ou dois perfis do mesmo mês, entram juntos na
-          mesma reta.
     \item \textbf{Renumeração de IDs:} pedida no projeto, mas muda a
           chave primária de registros existentes. Num sistema real com
           outras tabelas apontando para \cod{perfis}, isso quebraria

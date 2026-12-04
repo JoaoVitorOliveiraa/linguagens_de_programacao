@@ -12,7 +12,7 @@ static const string COLUNAS_PERFIL =
     "gasto_total, taxa_endividamento, pagamento_emprestimo, aluguel, "
     "valor_investido, fundo_emergencia, qtd_assinaturas, qtd_transacoes, "
     "taxa_poupanca, meta_orcamento, cenario_economico, fluxo_caixa, "
-    "nota_aconselhamento, flag_fraude";
+    "nota_aconselhamento, flag_fraude, cliente";
 
 // ------------------------------------------------------------
 // Funcao auxiliar textoColuna: le uma coluna de texto
@@ -77,8 +77,28 @@ bool GerenciadorFinanceiro::criaTabela() {
                  "cenario_economico TEXT, "
                  "fluxo_caixa TEXT, "
                  "nota_aconselhamento REAL CHECK (nota_aconselhamento BETWEEN 0 AND 100), "
-                 "flag_fraude INTEGER CHECK (flag_fraude IN (0, 1)));";
-    return sqlite3_exec(db, sql.c_str(), NULL, NULL, NULL) == SQLITE_OK;
+                 "flag_fraude INTEGER CHECK (flag_fraude IN (0, 1)), "
+                 "cliente TEXT NOT NULL);";
+    if (sqlite3_exec(db, sql.c_str(), NULL, NULL, NULL) != SQLITE_OK) {
+        return false;
+    }
+
+    // Banco de versao antiga (sem a coluna cliente): adiciona a coluna
+    // e os registros antigos ficam todos no mesmo cliente.
+    sqlite3_stmt *stmt = NULL;
+    bool temCliente = false;
+    if (sqlite3_prepare_v2(db, "PRAGMA table_info(perfis);", -1, &stmt, NULL) == SQLITE_OK) {
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            if (textoColuna(stmt, 1) == "cliente") temCliente = true;
+        }
+    }
+    sqlite3_finalize(stmt);
+
+    if (!temCliente) {
+        return sqlite3_exec(db, "ALTER TABLE perfis ADD COLUMN cliente TEXT NOT NULL DEFAULT 'Cliente 1';",
+                            NULL, NULL, NULL) == SQLITE_OK;
+    }
+    return true;
 }
 
 // ------------------------------------------------------------
@@ -89,8 +109,8 @@ bool GerenciadorFinanceiro::inserePerfil(const PerfilFinanceiro &p) {
                  "categoria, gasto_total, taxa_endividamento, pagamento_emprestimo, aluguel, "
                  "valor_investido, fundo_emergencia, qtd_assinaturas, qtd_transacoes, "
                  "taxa_poupanca, meta_orcamento, cenario_economico, fluxo_caixa, "
-                 "nota_aconselhamento, flag_fraude) "
-                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
+                 "nota_aconselhamento, flag_fraude, cliente) "
+                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
     sqlite3_stmt *stmt = NULL;
 
     if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) != SQLITE_OK) {
@@ -108,6 +128,7 @@ bool GerenciadorFinanceiro::inserePerfil(const PerfilFinanceiro &p) {
     rc |= sqlite3_bind_text(stmt, 6, p.getNivelEstresse().c_str(), -1, SQLITE_TRANSIENT);
     rc |= sqlite3_bind_text(stmt, 7, p.getCategoria().c_str(), -1, SQLITE_TRANSIENT);
     rc |= sqlite3_bind_double(stmt, 8, p.getGastoTotal());
+    rc |= sqlite3_bind_text(stmt, 22, p.getCliente().c_str(), -1, SQLITE_TRANSIENT);
 
     // Campos so do detalhado. No simplificado ficam NULL (o Python estima).
     if (p.getTipo() == 'D') {
@@ -171,6 +192,7 @@ PerfilFinanceiro GerenciadorFinanceiro::lePerfil(sqlite3_stmt *stmt) {
     p.setFluxoCaixa(textoColuna(stmt, 19));
     p.setNotaAconselhamento(sqlite3_column_double(stmt, 20));
     p.setFlagFraude(sqlite3_column_int(stmt, 21));
+    p.setCliente(textoColuna(stmt, 22));
     return p;
 }
 
@@ -315,19 +337,48 @@ bool GerenciadorFinanceiro::renumeraIds() {
 }
 
 // ------------------------------------------------------------
-// montaHistoricoGastos: gastos por ordem de mes/ano, separados por ';'.
+// existeMes: true se o cliente ja tem perfil nesse mes/ano.
 // ------------------------------------------------------------
-string GerenciadorFinanceiro::montaHistoricoGastos() {
+bool GerenciadorFinanceiro::existeMes(string cliente, string mesAno) {
+    string sql = "SELECT 1 FROM perfis WHERE cliente = ? COLLATE NOCASE AND mes_ano = ?;";
+    sqlite3_stmt *stmt = NULL;
+    bool existe = false;
+
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, cliente.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(stmt, 2, mesAno.c_str(), -1, SQLITE_TRANSIENT);
+        existe = (sqlite3_step(stmt) == SQLITE_ROW);
+    } else {
+        cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
+    }
+    sqlite3_finalize(stmt);
+    return existe;
+}
+
+// ------------------------------------------------------------
+// montaHistoricoGastos: "mes:gasto;mes:gasto;..." do mesmo cliente
+// ate o mes do perfil escolhido, em ordem. mes = ano*12 + mes, para
+// a reta respeitar meses pulados.
+// ------------------------------------------------------------
+string GerenciadorFinanceiro::montaHistoricoGastos(const PerfilFinanceiro &perfil) {
     string historico = "";
-    string sql = "SELECT gasto_total FROM perfis "
-                 "ORDER BY CAST(substr(mes_ano, 4, 4) AS INTEGER), "
-                 "CAST(substr(mes_ano, 1, 2) AS INTEGER), id;";
+    // Data como AAAAMM para comparar (ex: 10/2026 -> 202610).
+    string sql = "SELECT CAST(substr(mes_ano, 4, 4) AS INTEGER) * 12 + "
+                 "CAST(substr(mes_ano, 1, 2) AS INTEGER), gasto_total FROM perfis "
+                 "WHERE cliente = ? COLLATE NOCASE "
+                 "AND substr(mes_ano, 4, 4) || substr(mes_ano, 1, 2) <= ? "
+                 "ORDER BY substr(mes_ano, 4, 4), substr(mes_ano, 1, 2), id;";
+    string mesAno = perfil.getMesAno();
+    string limite = mesAno.substr(3, 4) + mesAno.substr(0, 2);
     sqlite3_stmt *stmt = NULL;
 
     if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, perfil.getCliente().c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(stmt, 2, limite.c_str(), -1, SQLITE_TRANSIENT);
         while (sqlite3_step(stmt) == SQLITE_ROW) {
             if (!historico.empty()) historico += ";";
-            historico += to_string(sqlite3_column_double(stmt, 0));
+            historico += to_string(sqlite3_column_int(stmt, 0)) + ":" +
+                         to_string(sqlite3_column_double(stmt, 1));
         }
     } else {
         cerr << "[ERRO] " << sqlite3_errmsg(db) << endl;
@@ -344,6 +395,6 @@ bool GerenciadorFinanceiro::buscaDadosPrevisao(int id, string &dados) {
     if (!buscaPerfil(id, perfil)) {
         return false;
     }
-    dados = perfil.getDadosFormatados() + "|" + montaHistoricoGastos();
+    dados = perfil.getDadosFormatados() + "|" + montaHistoricoGastos(perfil);
     return true;
 }

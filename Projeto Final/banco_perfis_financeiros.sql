@@ -8,6 +8,7 @@
 
 CREATE TABLE IF NOT EXISTS perfis (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    cliente              TEXT NOT NULL,                                 -- Nome/codigo do cliente (a RL usa os meses dele)
     mes_ano              TEXT NOT NULL CHECK (mes_ano LIKE '__/____'),  -- MM/AAAA
     tipo                 TEXT NOT NULL CHECK (tipo IN ('S', 'D')),      -- S = simplificado | D = detalhado
 
