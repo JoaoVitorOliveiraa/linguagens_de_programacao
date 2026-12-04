@@ -178,13 +178,20 @@ def _prever_ml(dados):
     return float(max(0.0, MODELO.predict(final_pca)[0]))
 
 
-# Retorna ALTA, QUEDA ou ESTAVEL conforme a diferenca.
-def _texto_tendencia(diferenca):
-    if diferenca > 0.005:
+# Margem da tendencia: variacao menor que 2% do gasto de referencia conta como estavel.
+MARGEM_TENDENCIA = 0.02
+
+
+# Retorna ALTA, QUEDA ou ESTAVEL comparando a previsao com o gasto de referencia.
+def _texto_tendencia(previsao, referencia):
+    diferenca = previsao - referencia
+    margem = MARGEM_TENDENCIA * abs(referencia)
+    if diferenca > margem:
         return "ALTA", f"ALTA (+ R$ {diferenca:.2f})"
-    if diferenca < -0.005:
+    if diferenca < -margem:
         return "QUEDA", f"QUEDA (- R$ {abs(diferenca):.2f})"
-    return "ESTAVEL", "ESTAVEL (R$ 0.00)"
+    sinal = "+" if diferenca >= 0 else "-"
+    return "ESTAVEL", f"ESTAVEL ({sinal} R$ {abs(diferenca):.2f}, dentro da margem de 2%)"
 
 
 # Chamada pelo C++. Erros voltam como "[ERRO] ...".
@@ -209,14 +216,14 @@ def prever(dados_str):
 
         # Previsao do ML
         previsao_ml = _prever_ml(dados)
-        tendencia_curta, tendencia_ml = _texto_tendencia(previsao_ml - gasto_atual)
+        tendencia_curta, tendencia_ml = _texto_tendencia(previsao_ml, gasto_atual)
 
         # Previsao da Regressao Linear
         historico = [float(v) for v in str_historico.split(';') if v.strip() != ""]
         previsao_rl, _, _ = calcular_regressao_linear(historico)
 
         if previsao_rl is not None:
-            _, tendencia_rl = _texto_tendencia(previsao_rl - historico[-1])
+            _, tendencia_rl = _texto_tendencia(previsao_rl, historico[-1])
             linha_rl = (
                 f"  Regressao Linear Simples : R$ {previsao_rl:.2f}\n"
                 f"  Tendencia (Reg. Linear)  : {tendencia_rl}\n"
