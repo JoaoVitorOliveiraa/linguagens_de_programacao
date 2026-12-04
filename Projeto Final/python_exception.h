@@ -1,8 +1,6 @@
 // ============================================================
 // Arquivo: python_exception.h
-// Descricao: Definicao da classe PythonException, lancada
-//            pela classe MotorPython quando algo falha na
-//            chamada ao Python.
+// Descricao: Classe PythonException, lancada pela MotorPython.
 // ============================================================
 
 #ifndef PYTHON_EXCEPTION_H       // Guarda de inclusao.

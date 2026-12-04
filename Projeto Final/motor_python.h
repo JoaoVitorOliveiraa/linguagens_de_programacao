@@ -1,10 +1,7 @@
 // ============================================================
 // Arquivo: motor_python.h
-// Descricao: Definicao da classe MotorPython, que faz a
-//            ligacao com o Python pela Python C API. Os dados
-//            do perfil vao como string para prever(dados_str)
-//            de motor_preditivo.py e o resultado volta como
-//            string.
+// Descricao: Classe MotorPython, que chama prever(dados_str)
+//            do motor_preditivo.py pela Python C API.
 // ============================================================
 
 #ifndef MOTOR_PYTHON_H           // Guarda de inclusao.
@@ -40,8 +37,10 @@ private:
     // Retorna o erro atual do Python como texto.
     string obtemErroPython();
 
-    // Copia proibida: duas copias dariam Py_DECREF duas vezes nos
-    // mesmos objetos e chamariam Py_Finalize duas vezes.
+    // Retorna o erro de importacao com rastro, Python usado e dica.
+    string explicaErroImportacao();
+
+    // Copia proibida (Py_DECREF e Py_Finalize em dobro).
     MotorPython(const MotorPython &);
     MotorPython &operator=(const MotorPython &);
 };

@@ -1,8 +1,7 @@
 // ============================================================
 // Arquivo: main.cpp
-// Descricao: Programa principal. Mostra o menu, le e valida
-//            as entradas, usa o GerenciadorFinanceiro para o
-//            banco e o MotorPython para a previsao.
+// Descricao: Programa principal (menu, leitura das entradas,
+//            banco e previsao).
 // ============================================================
 
 #include "motor_python.h"        // Python.h vem primeiro.
@@ -35,8 +34,7 @@ const string NOME_BANCO = "financas.db";
 
 const int OPCAO_SAIR = 6;
 
-// Valores aceitos pelo modelo (os mesmos do dataset, em ingles).
-// Sao esses que vao para o banco e para o Python.
+// Valores aceitos pelo modelo (em ingles, como no dataset).
 const vector <string> CATEGORIAS = {"Rent", "Groceries", "Utilities", "Transportation", "Healthcare",
                                     "Insurance", "Education", "Entertainment", "Dining Out", "Investments"};
 const vector <string> NIVEIS_ESTRESSE = {"Low", "Medium", "High"};
@@ -63,14 +61,11 @@ const vector <string> FLUXOS_CAIXA_PT = {"Positivo", "Negativo", "Neutro"};
 #define ROXO        "\033[38;5;141m"
 #define LARANJA     "\033[38;5;208m"
 
-// Cor das perguntas e listas de opcoes: cinza no menu, roxo durante
-// os cadastros (opcoes 1 e 2).
+// Cor das perguntas: cinza no menu, roxo nos cadastros.
 string corTexto = CINZA_TEXTO;
 
 // ------------------------------------------------------------
-// Funcao auxiliar preparaConsole: no Windows, liga o UTF-8 (para
-// o titulo em blocos) e as cores ANSI no console do PowerShell/cmd.
-// No Linux e no terminal do MSYS2 isso ja funciona sem ajuste.
+// Funcao auxiliar preparaConsole: liga UTF-8 e cores no Windows.
 // ------------------------------------------------------------
 void preparaConsole() {
     #ifdef _WIN32
@@ -84,11 +79,8 @@ void preparaConsole() {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar escreveUtf8: escreve um texto UTF-8 na tela.
-// No console do Windows (PowerShell/cmd) usa WriteConsoleW, que
-// mostra os caracteres de bloco do titulo qualquer que seja a
-// pagina de codigo do terminal. Fora dele (MSYS2, Linux, saida
-// redirecionada), usa o cout normal.
+// Funcao auxiliar escreveUtf8: escreve texto UTF-8 (WriteConsoleW
+// no console do Windows, cout no resto).
 // ------------------------------------------------------------
 void escreveUtf8(const string &texto) {
     #ifdef _WIN32
@@ -109,14 +101,11 @@ void escreveUtf8(const string &texto) {
     cout << texto;
 }
 // ------------------------------------------------------------
-// Funcao auxiliar exibeCabecalho: titulo em blocos, em azul,
-// mostrado uma vez ao iniciar o programa.
+// Funcao auxiliar exibeCabecalho: titulo do programa.
 // ------------------------------------------------------------
 void exibeCabecalho() {
     ostringstream banner;
-    // \033[?7l desliga a quebra automatica de linha enquanto o titulo
-    // (175 colunas) e escrito: num terminal mais estreito cada linha e
-    // cortada na borda, em vez de quebrar e desalinhar o desenho.
+    // Desliga a quebra de linha enquanto escreve o titulo (175 colunas).
     banner << "\033[?7l";
     banner << "\n";
     banner << AZUL_TITULO << "  ███████╗██╗███████╗██████╗█████╗███╗   ███╗ █████╗    █████╗ ███╗   ██╗ █████╗ ██╗   ██╗███████╗█████╗  █████╗██╗███╗   ██╗ █████╗ ███╗   ██╗ █████╗█████╗██╗██████╗  █████╗ \n";
@@ -143,9 +132,8 @@ void exibeMenu() {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar vaiParaPastaDoPrograma: muda o diretorio atual
-// para a pasta do executavel (onde estao o .py, os .pkl e o
-// banco), para o programa funcionar chamado de qualquer pasta.
+// Funcao auxiliar vaiParaPastaDoPrograma: vai para a pasta do
+// executavel (onde ficam o .py, os .pkl e o banco).
 // ------------------------------------------------------------
 void vaiParaPastaDoPrograma(const char *caminhoExecutavel) {
     string caminho = caminhoExecutavel;
@@ -164,9 +152,8 @@ void vaiParaPastaDoPrograma(const char *caminhoExecutavel) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar formataNumero: escreve um limite por extenso
-// nas mensagens (1000000000 -> "1.000.000.000", 0.3 -> "0.30"),
-// em vez da notacao cientifica do cout (1e+09).
+// Funcao auxiliar formataNumero: numero sem notacao cientifica
+// (1000000000 -> "1.000.000.000").
 // ------------------------------------------------------------
 string formataNumero(double valor) {
     ostringstream saida;
@@ -183,10 +170,8 @@ string formataNumero(double valor) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar leLinha: le uma linha inteira do teclado, sem
-// os espacos e o \r do fim. Se a entrada acabar (Ctrl+Z / Ctrl+D
-// ou arquivo redirecionado), encerra o programa em vez de repetir
-// a pergunta para sempre.
+// Funcao auxiliar leLinha: le uma linha sem os espacos do fim.
+// Se a entrada acabar (Ctrl+D / Ctrl+Z), encerra o programa.
 // ------------------------------------------------------------
 string leLinha() {
     string linha;
@@ -201,9 +186,7 @@ string leLinha() {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lerInteiro: le um inteiro entre minimo e
-// maximo, repetindo se a entrada for invalida. A linha toda tem
-// que ser o numero ("12abc" ou "3 4" sao recusados).
+// Funcao auxiliar lerInteiro: le um inteiro entre minimo e maximo.
 // ------------------------------------------------------------
 int lerInteiro(const string &mensagem, int minimo, int maximo) {
     while (true) {
@@ -220,8 +203,7 @@ int lerInteiro(const string &mensagem, int minimo, int maximo) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lerDouble: le um numero real entre minimo
-// e maximo, repetindo se a entrada for invalida.
+// Funcao auxiliar lerDouble: le um real entre minimo e maximo.
 // ------------------------------------------------------------
 double lerDouble(const string &mensagem, double minimo, double maximo) {
     while (true) {
@@ -238,8 +220,7 @@ double lerDouble(const string &mensagem, double minimo, double maximo) {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lerMesAno: le a data como MM/AAAA (aceita
-// M/AAAA) e retorna sempre com dois digitos no mes.
+// Funcao auxiliar lerMesAno: le a data no formato MM/AAAA.
 // ------------------------------------------------------------
 string lerMesAno(const string &mensagem) {
     while (true) {
@@ -263,9 +244,8 @@ string lerMesAno(const string &mensagem) {
     }
 }
 // ------------------------------------------------------------
-// Funcao auxiliar escolheOpcao: mostra as opcoes numeradas com
-// os nomes em portugues (rotulos) e retorna o valor em ingles
-// correspondente (opcoes), que e o que o modelo entende.
+// Funcao auxiliar escolheOpcao: mostra as opcoes em portugues e
+// retorna o valor em ingles usado pelo modelo.
 // ------------------------------------------------------------
 string escolheOpcao(const string &titulo, const vector <string> &opcoes,
                     const vector <string> &rotulos) {
@@ -281,8 +261,7 @@ string escolheOpcao(const string &titulo, const vector <string> &opcoes,
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar traduz: devolve o nome em portugues de um
-// valor em ingles (ou o proprio valor, se nao estiver na lista).
+// Funcao auxiliar traduz: nome em portugues de um valor do modelo.
 // ------------------------------------------------------------
 string traduz(const string &valor, const vector <string> &opcoes,
               const vector <string> &rotulos) {
@@ -293,8 +272,7 @@ string traduz(const string &valor, const vector <string> &opcoes,
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lePerfilSimplificado: le mes/ano e os 5
-// dados principais.
+// Funcao auxiliar lePerfilSimplificado: le mes/ano e os 5 dados.
 // ------------------------------------------------------------
 PerfilFinanceiro lePerfilSimplificado() {
     PerfilFinanceiro perfil;
@@ -313,8 +291,7 @@ PerfilFinanceiro lePerfilSimplificado() {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lePerfilDetalhado: le mes/ano e as 19
-// entradas, em tres blocos.
+// Funcao auxiliar lePerfilDetalhado: le mes/ano e as 19 entradas.
 // ------------------------------------------------------------
 PerfilFinanceiro lePerfilDetalhado() {
     PerfilFinanceiro perfil;
@@ -447,7 +424,7 @@ int main(int argc, char *argv[]) {
 
             cout << CINZA_TEXTO << "  Calculando previsao no Python..." << RESET << endl;
             try {
-                // Relatorio em verde; mensagens de erro do Python em vermelho.
+                // Relatorio em verde, erro em vermelho.
                 string relatorio = motor.prever(dados);
                 bool erro = relatorio.find("[ERRO]") != string::npos;
                 cout << "\n" << (erro ? VERMELHO : VERDE) << relatorio << RESET << endl;

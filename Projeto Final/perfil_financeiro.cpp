@@ -6,8 +6,7 @@
 #include "perfil_financeiro.h"
 
 // ------------------------------------------------------------
-// Construtor padrao: valores numericos em 0 e categorias
-// com valores aceitos pelo modelo.
+// Construtor padrao.
 // ------------------------------------------------------------
 PerfilFinanceiro::PerfilFinanceiro()
     : id(-1), mesAno("01/2026"), tipo('S'),
@@ -18,9 +17,7 @@ PerfilFinanceiro::PerfilFinanceiro()
       notaAconselhamento(50.0), flagFraude(0) {}
 
 // ------------------------------------------------------------
-// getDadosFormatados: monta a string enviada ao Python.
-// Simplificado: renda,gasto,score,categoria,estresse
-// Detalhado: os 5 campos acima e mais 14, na ordem lida
+// getDadosFormatados: string enviada ao Python, na ordem lida
 // pelo motor_preditivo.py.
 // ------------------------------------------------------------
 string PerfilFinanceiro::getDadosFormatados() const {
@@ -41,8 +38,7 @@ string PerfilFinanceiro::getDadosFormatados() const {
 }
 
 // ------------------------------------------------------------
-// verificaNaoNegativo: usado pelos sets. Valor negativo
-// vira 0 e aparece uma mensagem.
+// verificaNaoNegativo: valor negativo vira 0 (com aviso).
 // ------------------------------------------------------------
 double PerfilFinanceiro::verificaNaoNegativo(double valor, string campo) const {
     if (valor < 0.0) {
@@ -82,7 +78,7 @@ double PerfilFinanceiro::getNotaAconselhamento() const { return notaAconselhamen
 int PerfilFinanceiro::getFlagFraude() const { return flagFraude; }
 
 // ------------------------------------------------------------
-// Metodos set: valores invalidos sao trocados pelo padrao.
+// Metodos set
 // ------------------------------------------------------------
 void PerfilFinanceiro::setId(int novoId) { id = novoId; }
 void PerfilFinanceiro::setMesAno(string novoMesAno) { mesAno = novoMesAno; }

@@ -26,22 +26,23 @@ ifeq ($(OS), Windows_NT)
     # Pasta de instalacao do Python (MSYS2), usada pelo MotorPython.
     PY_HOME := $(shell $(PYTHON) -c "import sys; print(sys.prefix.replace(chr(92), '/'))")
 
-    # O python3-config do MSYS2 e um script de shell e nao roda no
-    # PowerShell/cmd (era ele que gerava "O sistema nao pode encontrar
-    # o caminho especificado"). O pkg-config funciona nos dois.
+    # Sem saida: o python3 do PATH nao e o do MSYS2.
+    ifeq ($(strip $(PY_HOME)),)
+        $(error O comando $(PYTHON) nao respondeu. Coloque C:\msys64\ucrt64\bin no inicio do PATH ou compile no terminal MSYS2 UCRT64)
+    endif
+    $(info Python usado na compilacao: $(PY_HOME))
+
+    # pkg-config em vez de python3-config (que nao roda no PowerShell/cmd).
     PY_INC := $(shell pkg-config --cflags python3-embed) -DPYTHON_HOME=\"$(PY_HOME)\"
     PY_LIB := $(shell pkg-config --libs python3-embed)
 
-    # libstdc++ e libgcc embutidos no executavel: assim ele nao usa as
-    # DLLs de mesmo nome de outros programas que estejam no PATH.
+    # libstdc++ e libgcc estaticos (evita DLLs de outros programas).
     LDFLAGS = -static-libstdc++ -static-libgcc
 
-    # A pasta bin do MSYS2 vai primeiro no PATH dos comandos do make
-    # (python do alvo modelo e o programa do alvo run).
+    # bin do MSYS2 primeiro no PATH (alvos modelo e run).
     export PATH := $(subst /,\,$(PY_HOME))\bin;$(PATH)
 
-    # No terminal MSYS2 (MSYSTEM definido) os comandos rodam no sh;
-    # no PowerShell/cmd rodam no cmd.exe, que nao tem rm nem "./".
+    # MSYS2 usa sh; PowerShell/cmd usa cmd.exe (sem rm nem "./").
     ifdef MSYSTEM
         RM = rm -f
         RUN = ./$(EXE)
@@ -96,15 +97,12 @@ python_exception.o: python_exception.cpp python_exception.h
 run: programa
 	$(RUN)
 
-# Cria o ambiente virtual .venv e instala os pacotes do requirements.txt.
-# O programa usa o .venv automaticamente se ele existir nesta pasta.
+# Cria o .venv e instala o requirements.txt.
 deps:
 	$(PYTHON) -m venv .venv
 	$(VENV_PY) -m pip install -r requirements.txt
 
-# Gera os .pkl de novo com o scikit-learn instalado. Os graficos da
-# analise exploratoria abrem em janelas (feche cada uma para continuar).
-# Para treinar sem abrir janelas: make modelo GRAFICOS=0
+# Gera os .pkl de novo (sem graficos: make modelo GRAFICOS=0).
 ifeq ($(GRAFICOS), 0)
 modelo: export MPLBACKEND = Agg
 endif

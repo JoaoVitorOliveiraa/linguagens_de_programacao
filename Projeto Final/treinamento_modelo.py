@@ -5,11 +5,8 @@
 import os
 import warnings
 
-# O numpy 1.24 com o OpenBLAS do MSYS2 emite "invalid value encountered
-# in matmul" em multiplicações grandes mesmo quando o resultado é finito
-# (aviso falso, que aparece até com dados aleatórios). Ele é ignorado aqui
-# e, pela variável de ambiente, também nos processos paralelos do
-# GridSearchCV (n_jobs=-1).
+# Esconde o aviso falso "invalid value encountered in matmul" do numpy
+# no MSYS2 (também nos processos do GridSearchCV).
 _FILTRO_MATMUL = "ignore:invalid value encountered in matmul:RuntimeWarning"
 warnings.filterwarnings("ignore", message="invalid value encountered in matmul",
                         category=RuntimeWarning)
@@ -37,13 +34,13 @@ dados = dados.drop(columns=['date', 'user_id'])
 # Análise exploratória dos dados.
 # =====================================================================
 
-# 1. Histogramas: Para descobrir quais colunas têm cauda longa.
+# 1. Histogramas (colunas com cauda longa).
 exibir_histogramas(dados, bins=15, n_colunas_grade=2)
 
-# 2. Correlações: Para descobrir quais variáveis têm relação com o alvo.
+# 2. Correlações com o alvo.
 #show_correlations(dados, "monthly_expense_total")
 
-# 3. Matriz de Correlação: Para ver a relação entre todas as variáveis.
+# 3. Matriz de correlação.
 #show_correlation_matrix(dados, method='spearman')
 
 # =====================================================================
@@ -83,12 +80,11 @@ df_test_one_hot = pd.DataFrame(X_test_encoded, columns=nomes_colunas_one_hot, in
 # Aplicando OrdinalEncoder nas colunas ordinais.
 # =====================================================================
 
-# Para a feacture 'financial_stress_level': Baixo=0, Médio=1, Alto=2.
+# financial_stress_level: Low=0, Medium=1, High=2.
 colunas_ordinais = ['financial_stress_level']
 ordem_correta = [['Low', 'Medium', 'High']] 
 ordinal_encoder = OrdinalEncoder(categories=ordem_correta)
 
-# O .astype(float) garante que o resultado seja numérico
 X_train_ord = ordinal_encoder.fit_transform(X_train[colunas_ordinais]).astype(float)
 X_test_ord = ordinal_encoder.transform(X_test[colunas_ordinais]).astype(float) 
 
@@ -181,9 +177,7 @@ configuracoes = {
         "modelo": make_pipeline(PolynomialFeatures(), Ridge()),
         "grade": {
             "polynomialfeatures__degree": [3],
-            # alpha=7e5 teve o menor RMSE de validação cruzada (R$ 798.45).
-            # Valores muito maiores (ex.: 1.3e16) zeram todos os
-            # coeficientes e o modelo vira só a média do treino.
+            # alpha=7e5 teve o menor RMSE na validação cruzada (R$ 798.45).
             "ridge__alpha": [700000.0],
         },
     },
@@ -205,21 +199,9 @@ configuracoes = {
     },
 }
 
-# -------------------------------------------------------------------------
-# Metodologia de Otimização de Hiperparâmetros (Busca Iterativa)
-# -------------------------------------------------------------------------
-# Os hiperparâmetros de cada modelo foram ajustados de forma iterativa via
-# GridSearchCV com validação cruzada K-Fold (5 partições), avaliando o RMSE:
-#
-# 1. Exploração ampla: iniciou-se com uma grade espaçada cobrindo diferentes
-#    ordens de grandeza e níveis de complexidade para identificar a região
-#    mais promissora de cada algoritmo.
-# 2. Podas e direcionamento: faixas de parâmetros que geraram sobreajuste ou
-#    pioraram o erro de validação foram descartadas, deslocando a grade na
-#    direção em que o RMSE de validação cruzada apresentou queda.
-# 3. Refinamento fino: reduziu-se o passo entre os valores candidatos ao redor
-#    do melhor ponto encontrado até atingir estabilidade nas métricas.
-# -------------------------------------------------------------------------
+# As grades acima já são o resultado da busca: começamos com valores
+# espaçados no GridSearchCV (K-Fold, 5 partições) e fomos refinando em
+# volta do menor RMSE.
 
 resultados_otimizados = otimizar_e_comparar_modelos(
     configuracoes,

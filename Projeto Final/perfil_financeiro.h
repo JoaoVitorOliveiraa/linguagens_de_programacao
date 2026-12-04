@@ -1,8 +1,7 @@
 // ============================================================
 // Arquivo: perfil_financeiro.h
-// Descricao: Definicao da classe PerfilFinanceiro, com os
-//            dados financeiros de um cliente em um mes. O perfil
-//            pode ser simplificado ('S') ou detalhado ('D').
+// Descricao: Classe PerfilFinanceiro (dados de um cliente
+//            em um mes).
 // ============================================================
 
 #ifndef PERFIL_FINANCEIRO_H      // Guarda de inclusao.
@@ -18,8 +17,7 @@ public:
     // Construtor padrao.
     PerfilFinanceiro();
 
-    // Retorna os dados separados por virgula para o Python
-    // (5 campos no simplificado e 19 no detalhado).
+    // Dados separados por virgula para o Python (5 ou 19 campos).
     string getDadosFormatados() const;
 
     // Metodos get

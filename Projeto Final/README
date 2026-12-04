@@ -111,6 +111,34 @@ para rodar fora do terminal do MSYS2, a pasta
 C:\msys64\ucrt64\bin precisa estar no PATH.
 
 ------------------------------------------------------------
+ERRO DE DLL NO WINDOWS
+------------------------------------------------------------
+
+O programa embute o Python do MSYS2 (C:\msys64\ucrt64), não o
+Python do python.org nem o do Anaconda. Os pacotes precisam
+estar instalados nesse Python, pelo pacman (veja INSTALAÇÃO);
+"pip install" em outro Python não tem efeito no programa.
+
+Se aparecer "DLL load failed while importing ...", confira no
+PowerShell, dentro da pasta "Projeto Final":
+
+    where.exe python3 python pkg-config zlib1.dll
+        (a primeira linha de cada um deve ser C:\msys64\ucrt64\bin)
+    C:\msys64\ucrt64\bin\python3.exe -c "import binascii, numpy, sklearn; print(sklearn.__version__)"
+
+Para corrigir, coloque C:\msys64\ucrt64\bin antes de qualquer
+outro Python no PATH (ou use o terminal MSYS2 UCRT64) e
+compile de novo:
+
+    mingw32-make clean
+    mingw32-make
+
+Ao compilar, o Makefile mostra "Python usado na compilacao:";
+deve ser C:/msys64/ucrt64. Se o scikit-learn do MSYS2 for de
+outra versão que a dos .pkl, gere os .pkl de novo com
+"mingw32-make modelo GRAFICOS=0".
+
+------------------------------------------------------------
 LIMPEZA
 ------------------------------------------------------------
 

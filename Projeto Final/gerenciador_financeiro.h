@@ -1,8 +1,7 @@
 // ============================================================
 // Arquivo: gerenciador_financeiro.h
-// Descricao: Definicao da classe GerenciadorFinanceiro, que
-//            cuida da tabela "perfis" no SQLite (inserir,
-//            listar, buscar e excluir).
+// Descricao: Classe GerenciadorFinanceiro (tabela "perfis"
+//            no SQLite).
 // ============================================================
 
 #ifndef GERENCIADOR_FINANCEIRO_H // Guarda de inclusao.
@@ -41,8 +40,7 @@ private:
     // Cria a tabela perfis.
     bool criaTabela();
 
-    // Renumera os IDs como 1, 2, ..., N (sem buracos). Precisa
-    // de uma transacao aberta; arrumaIds abre uma e chama esta.
+    // Renumera os IDs como 1..N (chamar dentro de uma transacao).
     bool renumeraIds();
     void arrumaIds();
 
