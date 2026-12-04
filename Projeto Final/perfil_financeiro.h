@@ -22,6 +22,7 @@ public:
 
     // Metodos get
     int getId() const;
+    string getCliente() const;
     string getMesAno() const;
     char getTipo() const;
 
@@ -52,6 +53,7 @@ public:
 
     // Metodos set
     void setId(int);
+    void setCliente(string);
     void setMesAno(string);
     void setTipo(char);
 
@@ -78,7 +80,8 @@ public:
     void setFlagFraude(int);
 
 private:
-    int id;                      // Chave primaria no SQLite.
+    int id;                      // Chave primaria no SQLite (um registro).
+    string cliente;              // Nome/codigo do cliente (junta os meses dele).
     string mesAno;               // Mes de referencia no formato MM/AAAA.
     char tipo;                   // 'S' = simplificado | 'D' = detalhado.
 

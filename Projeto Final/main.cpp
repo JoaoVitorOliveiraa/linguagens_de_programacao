@@ -244,6 +244,40 @@ string lerMesAno(const string &mensagem) {
     }
 }
 // ------------------------------------------------------------
+// Funcao auxiliar lerCliente: nome ou codigo do cliente (1 a 20
+// caracteres, sem ',', ';' ou '|').
+// ------------------------------------------------------------
+string lerCliente(const string &mensagem) {
+    while (true) {
+        cout << corTexto << "  " << mensagem << RESET;
+        string texto = leLinha();
+        size_t inicio = texto.find_first_not_of(" \t");
+        texto = (inicio == string::npos) ? "" : texto.substr(inicio);
+
+        if (!texto.empty() && texto.length() <= 20 && texto.find_first_of(",;|") == string::npos) {
+            return texto;
+        }
+        cout << VERMELHO << "  [!] Cliente invalido. Use de 1 a 20 caracteres, sem ',', ';' ou '|'." << RESET << endl;
+    }
+}
+
+// ------------------------------------------------------------
+// Funcao auxiliar leClienteEMes: le cliente e mes/ano. Nao deixa
+// repetir o mesmo mes para o mesmo cliente.
+// ------------------------------------------------------------
+void leClienteEMes(PerfilFinanceiro &perfil, GerenciadorFinanceiro &gerenciador) {
+    while (true) {
+        perfil.setCliente(lerCliente("Cliente (nome ou codigo): "));
+        perfil.setMesAno(lerMesAno("Mes/Ano de Referencia (MM/AAAA): "));
+        if (!gerenciador.existeMes(perfil.getCliente(), perfil.getMesAno())) {
+            return;
+        }
+        cout << VERMELHO << "  [!] O cliente " << perfil.getCliente() << " ja tem perfil em "
+             << perfil.getMesAno() << ". Exclua o antigo ou escolha outro mes." << RESET << endl;
+    }
+}
+
+// ------------------------------------------------------------
 // Funcao auxiliar escolheOpcao: mostra as opcoes em portugues e
 // retorna o valor em ingles usado pelo modelo.
 // ------------------------------------------------------------
@@ -272,15 +306,15 @@ string traduz(const string &valor, const vector <string> &opcoes,
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lePerfilSimplificado: le mes/ano e os 5 dados.
+// Funcao auxiliar lePerfilSimplificado: le cliente, mes/ano e os 5 dados.
 // ------------------------------------------------------------
-PerfilFinanceiro lePerfilSimplificado() {
+PerfilFinanceiro lePerfilSimplificado(GerenciadorFinanceiro &gerenciador) {
     PerfilFinanceiro perfil;
     perfil.setTipo('S');
     corTexto = ROXO;
 
     cout << "\n  " << ROXO << NEGRITO << "--- CADASTRO DE PERFIL (SIMPLIFICADO) ---" << RESET << "\n" << endl;
-    perfil.setMesAno(lerMesAno("Mes/Ano de Referencia (MM/AAAA): "));
+    leClienteEMes(perfil, gerenciador);
     perfil.setRenda(lerDouble("Renda Mensal (R$): ", 0.0, 1e9));
     perfil.setGastoTotal(lerDouble("Gasto Total do Mes (R$): ", 0.0, 1e9));
     perfil.setScore(lerDouble("Score de Credito (0 a 1000): ", 0.0, 1000.0));
@@ -291,15 +325,15 @@ PerfilFinanceiro lePerfilSimplificado() {
 }
 
 // ------------------------------------------------------------
-// Funcao auxiliar lePerfilDetalhado: le mes/ano e as 19 entradas.
+// Funcao auxiliar lePerfilDetalhado: le cliente, mes/ano e as 19 entradas.
 // ------------------------------------------------------------
-PerfilFinanceiro lePerfilDetalhado() {
+PerfilFinanceiro lePerfilDetalhado(GerenciadorFinanceiro &gerenciador) {
     PerfilFinanceiro perfil;
     perfil.setTipo('D');
     corTexto = ROXO;
 
     cout << "\n  " << ROXO << NEGRITO << "--- CADASTRO DE PERFIL (DETALHADO) ---" << RESET << "\n" << endl;
-    perfil.setMesAno(lerMesAno("Mes/Ano de Referencia (MM/AAAA): "));
+    leClienteEMes(perfil, gerenciador);
 
     cout << "\n  " << ROXO << NEGRITO << "[Bloco 1: Perfil do Cliente]" << RESET << "\n" << endl;
     perfil.setRenda(lerDouble("Renda Mensal (R$): ", 0.0, 1e9));
@@ -340,14 +374,15 @@ void imprimePerfis(const vector <PerfilFinanceiro> &perfis) {
 
     cout << "\n  " << LARANJA << NEGRITO << "--- LISTA DE PERFIS CADASTRADOS ---" << RESET << "\n" << endl;
     cout << LARANJA << NEGRITO << left
-         << "  " << setw(5) << "ID" << setw(9) << "Mes/Ano" << setw(6) << "Tipo"
+         << "  " << setw(5) << "ID" << setw(14) << "Cliente" << setw(9) << "Mes/Ano" << setw(6) << "Tipo"
          << setw(13) << "Renda (R$)" << setw(13) << "Gasto (R$)" << setw(8) << "Score"
          << setw(16) << "Categoria" << "Estresse" << RESET << endl;
-    cout << LARANJA << "  " << string(78, '-') << endl;
+    cout << LARANJA << "  " << string(92, '-') << endl;
 
     cout << fixed << setprecision(2);
     for (unsigned i = 0; i < perfis.size(); i++) {
         cout << "  " << setw(5) << perfis[i].getId()
+             << setw(14) << perfis[i].getCliente().substr(0, 13)
              << setw(9) << perfis[i].getMesAno()
              << setw(6) << perfis[i].getTipo()
              << setw(13) << perfis[i].getRenda()
@@ -356,7 +391,7 @@ void imprimePerfis(const vector <PerfilFinanceiro> &perfis) {
              << setw(16) << traduz(perfis[i].getCategoria(), CATEGORIAS, CATEGORIAS_PT)
              << traduz(perfis[i].getNivelEstresse(), NIVEIS_ESTRESSE, NIVEIS_ESTRESSE_PT) << endl;
     }
-    cout << "  " << string(78, '-') << RESET << endl;
+    cout << "  " << string(92, '-') << RESET << endl;
     cout << LARANJA << "  Tipo: S = Simplificado | D = Detalhado" << RESET << endl;
 }
 
@@ -380,7 +415,8 @@ int main(int argc, char *argv[]) {
         // Opcoes 1 e 2: Cadastro
         // -----------------------------------------------------
         if (opcao == 1 || opcao == 2) {
-            PerfilFinanceiro perfil = (opcao == 1) ? lePerfilSimplificado() : lePerfilDetalhado();
+            PerfilFinanceiro perfil = (opcao == 1) ? lePerfilSimplificado(gerenciador)
+                                                   : lePerfilDetalhado(gerenciador);
 
             if (gerenciador.inserePerfil(perfil)) {
                 cout << VERDE << "\n  [OK] Perfil cadastrado com sucesso!" << RESET << endl;
@@ -422,7 +458,10 @@ int main(int argc, char *argv[]) {
                 continue;
             }
 
-            cout << CINZA_TEXTO << "  Calculando previsao no Python..." << RESET << endl;
+            PerfilFinanceiro perfil;
+            gerenciador.buscaPerfil(id, perfil);
+            cout << CINZA_TEXTO << "  Cliente " << perfil.getCliente() << ", mes " << perfil.getMesAno()
+                 << ". Calculando previsao no Python..." << RESET << endl;
             try {
                 // Relatorio em verde, erro em vermelho.
                 string relatorio = motor.prever(dados);

@@ -2,7 +2,9 @@
 # Arquivo:   motor_preditivo.py
 # Descricao: Chamado pelo C++. Compara a Regressao Linear
 #            Simples com o modelo de ML.
-# Entrada: "campos do perfil|gasto1;gasto2;..." (5 ou 19 campos)
+# Entrada: "campos do perfil|mes1:gasto1;mes2:gasto2;..."
+#          (5 ou 19 campos). Os gastos sao do mesmo cliente ate o
+#          mes do perfil escolhido; mes = ano*12 + mes.
 # ============================================================
 
 import os
@@ -61,15 +63,17 @@ QTD_CAMPOS_SIMPLIFICADO = 5
 QTD_CAMPOS_DETALHADO = 19
 
 
-# Regressao Linear Simples (x = mes, y = gasto). Retorna a previsao
-# do proximo mes, a e b (None com menos de 2 meses).
-def calcular_regressao_linear(historico_gastos):
-    n = len(historico_gastos)
+# Regressao Linear Simples com o historico de UM cliente
+# (x = mes, contado a partir do 1o mes dele = 1; y = gasto).
+# Retorna a previsao do mes seguinte ao ultimo, a e b
+# (None com menos de 2 meses).
+def calcular_regressao_linear(meses, gastos):
+    n = len(gastos)
     if n < 2:
         return None, 0.0, 0.0
 
-    x = np.arange(1, n + 1, dtype=float)
-    y = np.array(historico_gastos, dtype=float)
+    x = np.array(meses, dtype=float) - meses[0] + 1
+    y = np.array(gastos, dtype=float)
 
     soma_x = np.sum(x)
     soma_y = np.sum(y)
@@ -80,7 +84,7 @@ def calcular_regressao_linear(historico_gastos):
 
     a = (n * soma_xy - soma_x * soma_y) / denominador
     b = (soma_y - a * soma_x) / n
-    proximo_x = float(n + 1)
+    proximo_x = x[-1] + 1
     previsao_rl = max(0.0, float(a * proximo_x + b))
 
     return previsao_rl, float(a), float(b)
@@ -219,8 +223,14 @@ def prever(dados_str):
         tendencia_curta, tendencia_ml = _texto_tendencia(previsao_ml, gasto_atual)
 
         # Previsao da Regressao Linear
-        historico = [float(v) for v in str_historico.split(';') if v.strip() != ""]
-        previsao_rl, _, _ = calcular_regressao_linear(historico)
+        # Historico do cliente: pares "mes:gasto".
+        meses, historico = [], []
+        for item in str_historico.split(';'):
+            if item.strip() != "":
+                mes, gasto = item.split(':')
+                meses.append(int(mes))
+                historico.append(float(gasto))
+        previsao_rl, _, _ = calcular_regressao_linear(meses, historico)
 
         if previsao_rl is not None:
             _, tendencia_rl = _texto_tendencia(previsao_rl, historico[-1])
@@ -233,7 +243,7 @@ def prever(dados_str):
         else:
             linha_rl = (
                 "  Regressao Linear Simples : Indisponivel "
-                "(cadastre ao menos 2 perfis para tracar a reta de tendencia)"
+                "(o cliente precisa de ao menos 2 meses cadastrados ate este)"
             )
             resumo_rl = "N/D"
 
@@ -245,6 +255,7 @@ def prever(dados_str):
             "  ======================================================================\n"
             f"  Modo do Perfil           : {modo}\n"
             f"  Gasto Historico Base     : R$ {gasto_atual:.2f}\n"
+            f"  Meses do Cliente (RL)    : {len(historico)}\n"
             f"  Previsao Modelo ML (.pkl): R$ {previsao_ml:.2f}\n"
             f"  Tendencia (Modelo ML)    : {tendencia_ml}\n"
             "  ----------------------------------------------------------------------\n"
